@@ -19,7 +19,7 @@ class SignalStructure {
   }
 
   static fromString (message) {
-    const [type, connectionId, ...data] = message.split(' ')
+    const [type, connectionId, ...data] = String(message).replace(/^\s+/, '').split(' ')
 
     return new this(type, connectionId, data.join(' '))
   }

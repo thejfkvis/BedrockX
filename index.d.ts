@@ -1,8 +1,10 @@
 import EventEmitter from 'events'
 import { Authflow, ServerDeviceCodeResponse, Titles } from 'prismarine-auth'
 
+
 declare module 'bedrockx' {
     type Version = '1.26.60'
+
 
     export interface Options {
         // The version of Minecraft Bedrock Edition (Current is v1.26.60, and you must always stay up to date!)
@@ -21,6 +23,7 @@ declare module 'bedrockx' {
         protocolVersion?: number
     }
 
+
     export interface ClientOptions extends Options {
         // Username field, used for prismarine-auth
         username?: string,
@@ -29,12 +32,13 @@ declare module 'bedrockx' {
         // AuthTitles to specify the title to authenticate with, default is MinecraftNintendoSwitch
         authTitle?: String,
         // Profiles folder to store cached profiles, default is .minecraft
-        profilesFolder?: string,
+        profilesFolder?: string
         // Called when microsoft authorization is needed when not provided it will the information log to the console instead
         onMsaCode?: (code: ServerDeviceCodeResponse) => void,
         // Skin Data
         skinData: Object
     }
+
 
     export class Connection extends EventEmitter {
         // Send a packet to the server
@@ -42,6 +46,7 @@ declare module 'bedrockx' {
         // Send a buffer to the server
         sendBuffer(buffer: Buffer): void
     }
+
 
     export class Client extends Connection {
         constructor(options: ClientOptions)
@@ -51,10 +56,11 @@ declare module 'bedrockx' {
 
         // Disconnect from the server
         disconnect(reason?: string): void
-
+        
         // Close the client
         close(): void
     }
+
 
     export function createClient(options: ClientOptions): Client
 }

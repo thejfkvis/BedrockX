@@ -1,7 +1,7 @@
 const { Client } = require('./client')
 
 function createClient(options) {
-    const client = new Client({ port: 19132, ...options, delayedInit: true })
+    const client = new Client({ port: 7551, ...options, delayedInit: true })
 
     client.once('connect_allowed', () => connect(client))
     client.init()

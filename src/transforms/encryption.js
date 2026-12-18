@@ -21,7 +21,7 @@ function computeCheckSum(packetPlaintext, sendCounter, secretKeyBytes) {
 function createEncryptor(client, iv) {
   client.cipher = createCipher(client.secretKeyBytes, iv.slice(0, 12), 'aes-256-gcm')
   client.sendCounter = client.sendCounter || 0n
-  
+
   function process(chunk) {
     const compressedData = Zlib.deflateRawSync(chunk, { level: client.compressionLevel })
     const buffer = Buffer.allocUnsafe(compressedData.length + 1)
@@ -59,7 +59,7 @@ function createDecryptor(client, iv) {
     }
 
     let buffer
-    
+
     switch (packet[0]) {
       case 0:
         buffer = Zlib.inflateRawSync(packet.slice(1), { chunkSize: 512000 })

@@ -4,110 +4,93 @@ const { EventEmitter } = require('node:events')
 const { Connection } = require('./connection')
 const { PACKET_TYPE, createDeserializer, createSerializer } = require('./serializer')
 const { SignalStructure, SignalType } = require('./signalling')
-const { createPacketData, getRandomUint64, prepareSecurePacket, processSecurePacket } = require('./util')
+const { createAssertion, createPacketData, getRandomUint64, prepareSecurePacket, processSecurePacket } = require('./util')
 const { RTCPeerConnection, RTCIceCandidate } = require('@roamhq/wrtc')
-const { CompactSign, importPKCS8 } = require("jose");
 
 const PORT = 7551
 const BROADCAST_ADDRESS = '255.255.255.255'
 
 class Client extends EventEmitter {
-  constructor(networkId, broadcastAddress = BROADCAST_ADDRESS, token, ecdhKeyPair) {
+  constructor(networkId, broadcastAddress = BROADCAST_ADDRESS, token, ecdhKeyPair, opts = {}) {
     super()
 
-    this.serverNetworkId = networkId
+    this.serverNetworkId = networkId ?? null
+    this.direct = Boolean(opts.direct)
+    this.pendingCandidates = []
+    this.discoveryPort = opts.port ?? PORT
     this.broadcastAddress = broadcastAddress
     this.token = token
     this.ecdhKeyPair = ecdhKeyPair
     this.networkId = getRandomUint64()
     this.connectionId = getRandomUint64()
-    this.socket = dgram.createSocket('udp4')
-    this.socket.on('message', (buffer, rinfo) => this.processPacket(buffer, rinfo))
-    this.socket.bind(() => this.socket.setBroadcast(true))
+    this.gatherAll = Boolean(opts.gatherAll)
+    if (!this.gatherAll) {
+      this.socket = dgram.createSocket('udp4')
+      this.socket.on('message', (buffer, rinfo) => {
+        try {
+          this.processPacket(buffer, rinfo)
+        } catch (e) { }
+      })
+      this.socket.on('error', (e) => this.emit('socketError', e))
+      this.socket.bind(() => this.socket.setBroadcast(true))
+    }
 
     this.serializer = createSerializer()
     this.deserializer = createDeserializer()
 
     this.responses = new Map()
     this.addresses = new Map()
-    this.signalHandler = this.sendDiscoveryMessage
+    this.signalHandler = (signal) => this.sendDiscoveryMessage(signal)
 
     this.running = false
+    if (!this.gatherAll) {
 
-    this.sendDiscoveryRequest()
+      this.sendDiscoveryRequest()
 
-    this.pingInterval = setInterval(() => this.sendDiscoveryRequest(), 2000);
+      this.pingInterval = setInterval(() => this.sendDiscoveryRequest(), 2000)
+    }
   }
 
   handleCandidate(signal) {
-    const rawData = typeof signal.data === 'string' ? signal.data : signal.data.candidate;
+    const raw = typeof signal.data === 'string' ? signal.data : signal.data?.candidate
+    const candidate = String(raw ?? '').trim().replace(/^a=/, '')
+    if (!candidate) return
 
-    const parts = rawData.replace(/^candidate:/, "").trim().split(" ");
+    if (!this.rtcConnection?.remoteDescription) {
+      this.pendingCandidates.push(candidate)
 
-    const parsedData = {
-      candidate: signal.data,
-      foundation: parts[0],
-      component: parseInt(parts[1]),
-      protocol: parts[2],
-      priority: parseInt(parts[3]),
-      address: parts[4],
-      port: parseInt(parts[5]),
-      type: parts[7],
-      sdpMid: signal.data.sdpMid || "0",
-      sdpMLineIndex: signal.data.sdpMLineIndex ?? 0
-    };
-
-    if (parts[8] === "raddr") parsedData.relatedAddress = parts[9];
-    if (parts[10] === "rport") parsedData.relatedPort = parseInt(parts[11]);
-
-    const ufragIndex = parts.indexOf("ufrag");
-    if (ufragIndex !== -1) parsedData.usernameFragment = parts[ufragIndex + 1];
-
-    this.rtcConnection.addIceCandidate(new RTCIceCandidate(parsedData)).catch(e => console.error("ICE:", e));
-  }
-
-  handleAnswer(signal) {
-    if (!this.rtcConnection) return
-
-    switch (this.rtcConnection.signalingState) {
-      case "stable":
-        console.error("Received answer in stable state, ignoring.")
-        return
-      case "closed":
-        console.error("Received answer for closed connection, ignoring.")
-        return
+      return
     }
+    this.addCandidate(candidate)
+  }
+  addCandidate(candidate) {
+    this.rtcConnection.addIceCandidate(new RTCIceCandidate({ candidate, sdpMid: '0', sdpMLineIndex: 0 }))
+      .catch(() => { })
+  }
+  async handleAnswer(signal) {
+    if (!this.rtcConnection) return
+    const state = this.rtcConnection.signalingState
+    if (state === 'stable' || state === 'closed') return
+    let sdp = String(signal.data).replace(/^a=identity:.*\r?\n/m, '').replace(/\r?\n/g, '\r\n')
+    if (!sdp.endsWith('\r\n')) sdp += '\r\n'
 
     try {
-      this.rtcConnection.setRemoteDescription({ type: 'answer', sdp: signal.data })
+      await this.rtcConnection.setRemoteDescription({ type: 'answer', sdp })
     } catch (e) {
-      console.error("Failed to set remote description:", e)
+      this.emit('disconnect', this.connectionId, `answer rejected: ${e.message}`)
+      return
     }
+    const queued = this.pendingCandidates
+    this.pendingCandidates = []
+    for (const candidate of queued) this.addCandidate(candidate)
   }
 
   async createAssertion(fingerprint, token) {
-    const payload = JSON.stringify({ fingerprint: [{ algorithm: "sha-256", digest: fingerprint }] });
-    const jws = await new CompactSign(Buffer.from(payload)).setProtectedHeader({ alg: "ES384" }).sign(this.ecdhKeyPair.privateKey);
-
-    const parts = jws.split(".");
-    const fingerprints = `${parts[0]}..${parts[2]}`;
-
-    const data = {
-      assertion: JSON.stringify({
-        fingerprints,
-        token
-      }),
-      idp: {
-        domain: "https://authorization.franchise.minecraft-services.net/",
-        protocol: "default",
-      }
-    }
-
-    return Buffer.from(JSON.stringify(data)).toString('base64')
+    return createAssertion(fingerprint, token, this.ecdhKeyPair)
   }
 
   async createOffer() {
-    this.rtcConnection = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' })
+    this.rtcConnection = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', ...(this.gatherAll ? { rtcpMuxPolicy: 'require' } : {}) })
     this.connection = new Connection(this, this.connectionId, this.rtcConnection)
 
     const reliable = this.rtcConnection.createDataChannel('ReliableDataChannel', { ordered: true })
@@ -115,7 +98,7 @@ class Client extends EventEmitter {
     this.connection.setChannels(reliable, unreliable)
 
     this.rtcConnection.onicecandidate = (event) => {
-      if (!event.candidate) return
+      if (!event.candidate || this.gatherAll) return
 
       if (event.candidate.candidate.includes("tcp") || event.candidate.candidate.includes("::1") || event.candidate.candidate.includes("127.0.0.1")) return;
 
@@ -124,7 +107,7 @@ class Client extends EventEmitter {
 
     this.rtcConnection.onconnectionstatechange = () => {
       const state = this.rtcConnection?.connectionState
-      
+
       switch (state) {
         case "connected":
           this.emit('connected', this.connection)
@@ -135,6 +118,10 @@ class Client extends EventEmitter {
           this.emit('disconnect', this.connectionId, state)
           break;
       }
+    }
+    if (this.gatherAll) {
+      await this.sendGatheredOffer()
+      return
     }
 
     const offer = await this.rtcConnection.createOffer()
@@ -154,6 +141,36 @@ class Client extends EventEmitter {
     const localDescription = { type: offer.type, sdp }
 
     await this.rtcConnection.setLocalDescription(localDescription);
+    this.signalHandler(new SignalStructure(SignalType.ConnectRequest, this.connectionId, sdp, this.networkId, this.serverNetworkId))
+  }
+  waitForIceGathering(timeout = 15000) {
+    const peer = this.rtcConnection
+    return new Promise((resolve) => {
+      if (peer.iceGatheringState === 'complete') return resolve()
+      const timer = setTimeout(() => {
+        peer.removeEventListener('icegatheringstatechange', onState)
+        resolve()
+      }, timeout)
+      const onState = () => {
+        if (peer.iceGatheringState !== 'complete') return
+        clearTimeout(timer)
+        peer.removeEventListener('icegatheringstatechange', onState)
+        resolve()
+      }
+      peer.addEventListener('icegatheringstatechange', onState)
+    })
+  }
+  async sendGatheredOffer() {
+    const offer = await this.rtcConnection.createOffer()
+    await this.rtcConnection.setLocalDescription(offer)
+    await this.waitForIceGathering()
+    const base = this.rtcConnection.localDescription?.sdp || offer.sdp || ''
+    const fingerprint = base.match(/^a=fingerprint:sha-256\s+([^\r\n]+)/m)?.[1]
+    let sdp = base
+    if (fingerprint && this.token && this.ecdhKeyPair) {
+      const assertion = await this.createAssertion(fingerprint, this.token)
+      sdp = base.replace(/^(a=fingerprint:[^\r\n]*)(\r?\n)/m, (_, line, eol) => `${line}${eol}a=identity:${assertion}${eol}`)
+    }
 
     this.signalHandler(new SignalStructure(SignalType.ConnectRequest, this.connectionId, sdp, this.networkId, this.serverNetworkId))
   }
@@ -179,6 +196,10 @@ class Client extends EventEmitter {
     const senderId = BigInt(packet.params.sender_id)
     this.addresses.set(senderId, rinfo)
     this.responses.set(senderId, packet.params)
+    if (this.direct && this.serverNetworkId == null) {
+      this.serverNetworkId = senderId
+      this.emit('discovered', senderId, packet.params)
+    }
     this.emit('pong', packet.params)
   }
 
@@ -199,33 +220,54 @@ class Client extends EventEmitter {
         break
       case SignalType.CandidateAdd:
         if (signal.networkId === this.serverNetworkId) signal.networkId = this.networkId
-        
+
         this.handleCandidate(signal)
         break
     }
   }
 
   sendDiscoveryRequest() {
+    if (!this.socket) return
     const packetData = createPacketData('discovery_request', PACKET_TYPE.DISCOVERY_REQUEST, this.networkId)
     const packetToSend = prepareSecurePacket(this.serializer, packetData)
-    this.socket.send(packetToSend, PORT, this.broadcastAddress)
+    this.socket.send(packetToSend, this.discoveryPort, this.broadcastAddress, (err) => {
+      if (err && !this.reportedSendError) {
+        this.reportedSendError = true
+      }
+    })
   }
 
   sendDiscoveryMessage(signal) {
-    const rinfo = this.addresses.get(BigInt(signal.networkId))
+    const recipientId = BigInt(signal.serverNetworkId ?? signal.networkId)
+    const rinfo = this.addresses.get(recipientId)
     if (!rinfo) return
 
     const packetData = createPacketData('discovery_message', PACKET_TYPE.DISCOVERY_MESSAGE, this.networkId, {
-      recipient_id: BigInt(signal.networkId),
+      recipient_id: recipientId,
       data: signal.toString()
     })
 
     const packetToSend = prepareSecurePacket(this.serializer, packetData)
     this.socket.send(packetToSend, rinfo.port, rinfo.address)
   }
+  waitForDiscovery(timeout = 15000) {
+    return new Promise((resolve, reject) => {
+      if (this.serverNetworkId != null) return resolve()
+      const timer = setTimeout(() => {
+        this.off('discovered', onFound)
+        reject(new Error(`No NetherNet discovery response from ${this.broadcastAddress}:${this.discoveryPort} (check the ip/port and that the server is reachable over UDP)`))
+      }, timeout)
+      const onFound = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      this.once('discovered', onFound)
+    })
+  }
 
   async connect() {
     this.running = true
+    if (this.serverNetworkId == null) await this.waitForDiscovery()
 
     await this.createOffer()
   }
@@ -244,7 +286,7 @@ class Client extends EventEmitter {
     if (!this.running) return
     clearInterval(this.pingInterval)
     this.connection?.close()
-    this.socket.close()
+    this.socket?.close()
     this.connection = null
     this.running = false
     this.removeAllListeners()

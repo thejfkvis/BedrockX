@@ -1,10 +1,10 @@
 const { ClientStatus, Connection } = require('./connection')
 const { createDeserializer, createSerializer } = require('./transforms/serializer')
 const { NethernetClient } = require('./nethernet')
-const { RakClient } = require('./rak')
 const { authenticate } = require('./client/auth')
 const { NethernetSignal } = require('./websocket/signal')
 const { NethernetJSONRPC } = require('./websocket/signal-jsonrpc')
+const { BDSSignaling } = require('./bds/signaling')
 
 const JWT = require('jsonwebtoken')
 const crypto = require('crypto')
@@ -26,7 +26,9 @@ class Client extends Connection {
         this.compressionThreshold = 512
         this.compressionLevel = options.compressionLevel
 
-        if (this.options.transport.includes('NETHERNET')) this.nethernet = {}
+        this.options.transport ??= 'NETHERNET'
+        if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NetherNet transports are supported`)
+        this.nethernet = {}
 
         if (!options.delayedInit) this.init()
     }
@@ -39,6 +41,16 @@ class Client extends Connection {
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: "secp384r1" })
         this.clientX509 = this.ecdhKeyPair.publicKey.export(der).toString('base64')
         this.privateKeyPEM = this.ecdhKeyPair.privateKey.export(pem)
+        let bdsSignaling = null
+        if (this.options.transport === 'NETHERNET_BDS') {
+            bdsSignaling = new BDSSignaling({
+                baseUrl: `${this.options.scheme ?? 'http'}://${this.options.host}:${this.options.port}`,
+                verifyServerIdentity: this.options.verifyServerIdentity !== false
+            })
+            this.serverInfo = await bdsSignaling.connect()
+            if (this.serverInfo?.version) this.options.version = this.serverInfo.version
+            if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
+        }
 
         await authenticate(this, this.options)
 
@@ -51,7 +63,7 @@ class Client extends Connection {
                     this.batchHeader = null
                     this.disableEncryption = true
 
-                    this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+                    this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
 
                     await this.nethernet.signalling.connect()
 
@@ -63,11 +75,28 @@ class Client extends Connection {
                     console.error("Failed to initialize Nethernet connection:", e)
                 }
                 break;
-            case "DEFAULT":
-                this.connection = new RakClient({ host: this.options.host, port: this.options.port })
+            case "NETHERNET_BDS":
+                this.connection = new NethernetClient({ networkId: 'bds', token: this.token, ecdhKeyPair: this.ecdhKeyPair, gatherAll: true })
 
-                this.batchHeader = 0xfe
-                this.disableEncryption = false
+                this.batchHeader = null
+                this.disableEncryption = true
+                this.nethernet.signalling = bdsSignaling
+                this.connection.signalHandler = (signal) => {
+                    bdsSignaling.write(signal).catch((error) => {
+                        if (this.listenerCount('error')) this.emit('error', error)
+                        this.close(error.message)
+                    })
+                }
+                bdsSignaling.on('signal', (signal) => this.connection.handleSignal(signal))
+                break;
+            case "NETHERNET_LAN":
+                this.connection = new NethernetClient({ direct: true, address: this.options.host, port: this.options.port, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
+                try {
+                    this.legacyChain = await this.options.authflow.getMinecraftBedrockToken(this.clientX509)
+                } catch (e) {
+                }
+                this.batchHeader = null
+                this.disableEncryption = true
                 break;
         }
 
@@ -96,13 +125,47 @@ class Client extends Connection {
         }
 
         this.connection.onEncapsulated = this.onEncapsulated
-        this.connection.connect()
+        Promise.resolve(this.connection.connect()).catch((err) => this.emit('error', err))
     }
 
     sendLogin() {
         this.status = ClientStatus.Authenticating
+        const bds = this.options.transport === 'NETHERNET_BDS'
+        const randomId = String(this.tokenData?.randomId || Date.now())
 
-        let payload = {
+        let payload = bds ? {
+            ClientRandomId: randomId,
+            GameVersion: this.options.version,
+            CurrentInputMode: 2,
+            DefaultInputMode: 2,
+            SelfSignedId: String(this.tokenData?.selfSignedId || ''),
+            GUIScale: -1,
+            LanguageCode: 'en_US',
+            DeviceId: v4().replace(/-/g, ''),
+            DeviceOS: 1,
+            DeviceModel: String(this.tokenData?.deviceModel || 'Windows'),
+            UIProfile: 1,
+            MaxViewDistance: 2,
+            MemoryTier: 3,
+            PlatformType: 1,
+            GraphicsMode: 1,
+            TrustedSkin: steve.PersonaSkin,
+            OverrideSkin: false,
+            FilterProfanity: false,
+            ThirdPartyName: this.tokenData?.xname || 'Player',
+            ProfileHash: '',
+            PlatformOnlineId: '',
+            PlatformOfflineId: '',
+            IsEduMode: false,
+            TenantId: null,
+            ADRole: null,
+            IsEditorMode: false,
+            ClientIsEditorCapable: true,
+            ClientEditorConnectionIntent: 2,
+            CompatibleWithClientSideChunkGen: true,
+            ...steve,
+            ...this.options.skinData
+        } : {
             GameVersion: this.options.version,
             PersonaSkin: true,
             DeviceOS: 2,
@@ -123,18 +186,27 @@ class Client extends Connection {
             ...steve,
             ...this.options.skinData
         }
+        if (this.options.nonce) payload.Nonce = this.options.nonce
+        if (bds) {
+            payload.ClientRandomId = randomId
+            payload.GameVersion = this.options.version
+        }
 
         const PlayFabId = this.tokenData.mid.toLowerCase() || "";
+        const suffix = bds ? 2 : 5
 
-        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-5`));
-        payload.SkinId = `persona-${PlayFabId || ""}-5`;
+        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-${suffix}`));
+        payload.SkinId = `persona-${PlayFabId || ""}-${suffix}`;
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
         payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
+        const identity = bds
+            ? { AuthenticationType: 0, Token: this.token }
+            : { AuthenticationType: 0, Certificate: JSON.stringify({ chain: this.legacyChain ?? [] }), Token: this.token }
 
         this.write('login', {
             protocol_version: this.options.protocolVersion,
             tokens: {
-                identity: JSON.stringify({ AuthenticationType: 0, Certificate: JSON.stringify({ chain: [] }), Token: this.token }),
+                identity: JSON.stringify(identity),
                 client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
             }
         })
@@ -152,8 +224,7 @@ class Client extends Connection {
         this.connection?.close()
         this.removeAllListeners()
         this.status = ClientStatus.Disconnected
-        if (!this.options.transport.includes("NETHERNET")) return
-        if (this.nethernet.signalling) this.nethernet.signalling.destroy()
+        this.nethernet?.signalling?.destroy()
         this.nethernet = null
     }
 
@@ -168,7 +239,11 @@ class Client extends Connection {
         // Abstract some boilerplate before sending to listeners
         switch (des.data.name) {
             case 'network_settings':
-                this.compressionAlgorithm = des.data.params.compression_algorithm || 'deflate'
+                const algorithm = des.data.params.compression_algorithm
+                this.compressionAlgorithm = algorithm === 'snappy' || algorithm === 1
+                    ? 'snappy'
+                    : (algorithm === 'none' || algorithm === 65535 ? 'none' : 'deflate')
+                this.compressionHeader = this.compressionAlgorithm === 'snappy' ? 1 : (this.compressionAlgorithm === 'none' ? 255 : 0)
                 this.compressionThreshold = des.data.params.compression_threshold
                 this.compressionReady = true
                 this.batch.updateCompressionSettings(this)

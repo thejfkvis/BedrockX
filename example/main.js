@@ -13,14 +13,14 @@ const { createRelay } = require("./src/relay/relay.js");
 
     let realm = {};
 
-    console.log(`${"-".repeat(35)}\n`, realms.map((realm, i) => `-> ${i + 1}. ${realm.name}`).join("\n"), `\n${"-".repeat(35)}`);
+    console.log(`${"=".repeat(35)}\n`, realms.map((realm, i) => `${i + 1}. ${realm.name}`).join("\n"), `\n${"=".repeat(35)}`);
 
-    const selection = Number(prompt("--> Select a number: "));
+    const selection = Number(prompt("Select a number: "));
 
     if (selection < 10000) realm = realms[selection - 1];
 
     if (!realm) {
-        console.log(`---> Invalid choice`);
+        console.log(`Invalid choice`);
         process.exit(1);
     }
 

@@ -185,7 +185,7 @@ class NethernetSignal extends EventEmitter {
         if (!this.ws) throw new Error('WebSocket not connected')
 
         const message = JSONBigInt.stringify({ Type: MessageType.Signal, To: signal.serverNetworkId, Message: signal.toString() })
-        
+
         this.ws.send(message)
     }
 }

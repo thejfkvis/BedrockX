@@ -48,12 +48,13 @@ class Player extends Connection {
             compression_algorithm: this.server.compressionAlgorithm,
             client_throttle: false,
             client_throttle_threshold: 0,
-            client_throttle_scalar: 0
+            client_throttle_scalar: 0,
+            sctp_recovery_profile: 'default'
         })
 
         this._sentNetworkSettings = true
         this.compressionReady = true
-        
+
         this.batch.updateCompressionSettings(this)
     }
 
@@ -71,13 +72,16 @@ class Player extends Connection {
         skinData = JSON.parse(String(skinData))
 
         const identity = JSON.parse(String(tokens.identity))
-        const Token = identity.Token || ''
+        let tokenData = {}
+        if (identity.Token) {
+            tokenData = JSON.parse(String(decode(String(identity.Token))[1]))
+        } else if (identity.Certificate) {
+            const chain = JSON.parse(identity.Certificate).chain ?? []
+            const last = chain.length ? JSON.parse(String(decode(String(chain[chain.length - 1]))[1])) : {}
+            tokenData = { ...last, ...last.extraData }
+        }
 
-        let [h, tokenData] = decode(String(Token))
-        tokenData = JSON.parse(String(tokenData))
-        h = JSON.parse(String(h))
-
-        if (!skinHeader?.x5u) throw new Error('Login token is missing x5u header — cannot derive shared secret')
+        if (!skinHeader?.x5u) throw new Error('Login token is missing x5u header, cannot derive shared secret')
 
         const publicKey = crypto.createPublicKey({
             key: Buffer.from(skinHeader.x5u, 'base64'),
@@ -90,17 +94,21 @@ class Player extends Connection {
         this.secretKeyBytes = crypto.createHash('sha256').update(salt).update(crypto.diffieHellman({ privateKey: this.ecdhKeyPair.privateKey, publicKey })).digest()
 
         const token = JWT.sign({ salt: salt.toString('base64') }, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
+        const skipHandshake = this.disableEncryption && process.env.RELAY_SKIP_HANDSHAKE !== '0'
+        if (!skipHandshake) {
 
-        this.write('server_to_client_handshake', { token })
+            this.write('server_to_client_handshake', { token })
 
-        const initial = this.secretKeyBytes.slice(0, 16)
-        this.startEncryption(initial)
+            const initial = this.secretKeyBytes.slice(0, 16)
+            this.startEncryption(initial)
+        }
 
         this.userData = tokenData
         this.skinData = skinData
         this.version = clientVer
 
         this.emit('login', { user: this.userData }) // emit events for user
+        if (skipHandshake) this.onHandshake()
     }
 
     /**
@@ -120,29 +128,25 @@ class Player extends Connection {
         if (this.status === ClientStatus.Disconnected || this._disconnecting) return
 
         this._disconnecting = true
-        console.log('>>> disconnect() ENTRY for', this.connection?.address, '— reason:', reason, '— status:', this.status, new Error('disconnect stack').stack)
 
         try {
             this.write('disconnect', {
-                hide_disconnect_screen: hide,
+                reason: 'disconnected',
+                hide_disconnect_reason: hide,
                 message: reason,
                 filtered_message: ''
             })
         } catch (e) {
-            console.log('disconnect: write("disconnect") threw:', e.message)
         }
 
         setTimeout(() => {
-            console.log('>>> disconnect() setTimeout firing close("kick") for', this.connection?.address)
             this.close('kick')
         }, 100)
     }
 
     close(reason) {
-        console.log('>>> Player.close() ENTRY for', this.connection?.address, '— reason:', reason, '— status:', this.status, new Error('Player.close stack').stack)
         if (this.status !== ClientStatus.Disconnected) {
             this.emit('close') // Emit close once
-            if (!reason) console.log('Client closed connection', this.connection?.address)
         }
         this.connection?.close()
         this.removeAllListeners()
@@ -163,7 +167,6 @@ class Player extends Connection {
             var des = this.server.deserializer.parsePacketBuffer(packet) // eslint-disable-line
         } catch (e) {
             this.disconnect('Server error')
-            console.log('Dropping packet from', this.connection.address, e)
             return
         }
 
@@ -182,7 +185,7 @@ class Player extends Connection {
                 this.onHandshake()
                 break
             case 'set_local_player_as_initialized':
-                this.status = ClientStatus.Initialized    
+                this.status = ClientStatus.Initialized
                 this.emit('spawn')
                 break
         }

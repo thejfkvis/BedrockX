@@ -7,10 +7,11 @@ const JSONBigInt = require('json-bigint')({ useNativeBigInt: true })
 const MAX_RETRIES = 5
 
 class NethernetJSONRPC extends EventEmitter {
-    constructor(networkId, authflow, version, serverNetworkId) {
+    constructor(networkId, authflow, version, serverNetworkId, remoteIds) {
         super()
         this.networkId = networkId
         this.serverNetworkId = serverNetworkId
+        this.remoteIds = Array.isArray(remoteIds) && remoteIds.length ? [...new Set(remoteIds.map(String))] : null
         this.authflow = authflow
         this.version = version
         this.ws = null
@@ -170,7 +171,12 @@ class NethernetJSONRPC extends EventEmitter {
         }
 
         if (Array.isArray(message.result?.TurnAuthServers)) {
-            this.emit("credentials", [])
+            this.credentials = message.result.TurnAuthServers.map(server => ({
+                urls: server.Urls,
+                username: server.Username,
+                credential: server.Password
+            }))
+            this.emit("credentials", this.credentials)
             return
         }
 
@@ -218,29 +224,29 @@ class NethernetJSONRPC extends EventEmitter {
     write(signal) {
         if (!this.ws) throw new Error('WebSocket not connected')
 
-        let uuidv4 = v4()
-
         if (signal.type === "CONNECTREQUEST") this.connectionId = signal.connectionId
+        const targets = this.remoteIds ?? [String(signal.serverNetworkId ?? this.serverNetworkId)]
+        for (const toPlayerId of targets) {
+            const uuidv4 = v4()
 
-        const message = JSONBigInt.stringify({
-            params: {
-                toPlayerId: String(signal.serverNetworkId ?? this.serverNetworkId),
-                messageId: uuidv4,
-                message: JSONBigInt.stringify({
-                    params: {
-                        netherNetId: String(signal.networkId),
-                        message: signal.toString(),
-                    },
-                    jsonrpc: "2.0",
-                    method: "Signaling_WebRtc_v1_0",
-                })
-            },
-            jsonrpc: "2.0",
-            method: "Signaling_SendClientMessage_v1_0",
-            id: uuidv4
-        })
-
-        this.ws.send(message)
+            this.ws.send(JSONBigInt.stringify({
+                params: {
+                    toPlayerId,
+                    messageId: uuidv4,
+                    message: JSONBigInt.stringify({
+                        params: {
+                            netherNetId: String(signal.networkId),
+                            message: signal.toString(),
+                        },
+                        jsonrpc: "2.0",
+                        method: "Signaling_WebRtc_v1_0",
+                    })
+                },
+                jsonrpc: "2.0",
+                method: "Signaling_SendClientMessage_v1_0",
+                id: uuidv4
+            }))
+        }
     }
 
     sendDeliveryNotification(toPlayerId, messageId) {

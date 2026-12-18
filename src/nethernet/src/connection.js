@@ -62,7 +62,9 @@ class Connection {
       return 0
     }
 
-    if (this.reliable.readyState === 'closed' || this.reliable.readyState === 'closing') throw new Error('Reliable channel is not open')
+    if (this.reliable.readyState === 'closed' || this.reliable.readyState === 'closing') {
+      return 0
+    }
 
     return this.sendNow(payload)
   }
@@ -86,9 +88,9 @@ class Connection {
   }
 
   flushQueue() {
-    for (let i = 0; i < this.sendQueue.length; i++) {
-      this.sendNow(this.sendQueue[i])
-    }
+    const queued = this.sendQueue
+    this.sendQueue = []
+    for (let i = 0; i < queued.length; i++) this.sendNow(queued[i])
   }
 
   close() {

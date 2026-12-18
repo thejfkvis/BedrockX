@@ -44,13 +44,14 @@ class RelayPlayer extends Player {
     }
 
     readUpstream(packet) {
+        if (this.status === 0) return
         const packetId = packet[0];
 
         let des
         try {
             des = this.deserializer.parsePacketBuffer(packet)
         } catch (e) {
-            this.sendBuffer(packet)
+            if (this.status !== 0) this.sendBuffer(packet)
             return
         }
 
@@ -123,8 +124,11 @@ class RelayPlayer extends Player {
     }
 
     close(reason) {
+        if (this.status !== 0) {
+            this.upstream?.close(reason)
+            this.upstream = null
+        }
         super.close(reason)
-        this.upstream?.close(reason)
         this.chunkSendCache = []
     }
 }
@@ -139,23 +143,43 @@ class Relay extends Server {
         this.RelayPlayer = options.relayPlayer || RelayPlayer
         this.forceSingle = options.forceSingle
         this.upstreams = new Map()
-        this.conLog = console.log
         this.enableChunkCaching = options.enableChunkCaching
     }
 
     async openUpstreamConnection(ds, clientAddr) {
+        const destination = this.options.destination
+        const extra = (await destination.prepare?.(ds)) ?? {}
+        const transports = destination.transports?.length ? destination.transports : [destination.transport]
+        let failure
+        for (const transport of transports) {
+            if (ds.status === 0 /* Disconnected */) return
+            try {
+                await this.attemptUpstream(ds, clientAddr, transport, extra, transports.length > 1)
+                return
+            } catch (err) {
+                failure = err
+            }
+        }
+        throw failure
+    }
+    attemptUpstream(ds, clientAddr, transport, extra, hasFallback) {
+        const destination = this.options.destination
         const options = {
             authTitle: this.options.authTitle,
             flow: this.options.flow,
             deviceType: this.options.deviceType,
             username: ds.profile?.name || undefined,
-            version: this.options.version,
-            host: this.options.destination.host,
-            port: this.options.destination.port,
-            transport: this.options.destination.transport,
-            networkId: this.options.destination.networkId,
+            version: extra.version ?? this.options.version,
+            host: destination.host,
+            port: destination.port,
+            transport,
+            scheme: destination.scheme,
+            verifyServerIdentity: this.options.verifyServerIdentity,
+            networkId: destination.networkId,
+            remoteIds: destination.remoteIds,
+            nonce: extra.nonce,
             authflow: this.options.authflow,
-            protocolVersion: this.options.protocolVersion,
+            protocolVersion: extra.protocolVersion ?? this.options.protocolVersion,
             onMsaCode: (code) => {
                 if (this.options.onMsaCode) {
                     this.options.onMsaCode(code, ds)
@@ -171,65 +195,82 @@ class Relay extends Server {
                 ...this.options.skinData
             }
         }
+        return new Promise(async (resolve, reject) => {
 
-        const client = new Client(options)
+            const client = new Client(options)
+            let settled = false
+            const fail = (err) => {
+                if (settled) return false
+                settled = true
+                clearTimeout(timer)
+                try { client.close() } catch { }
+                reject(err instanceof Error ? err : new Error(String(err)))
+                return true
+            }
+            const timer = hasFallback ? setTimeout(() => fail(new Error('timed out waiting for the host')), 20000) : null
+            try {
 
-        await client.init();
-        client.connect()
-
-        client.once('resource_packs_info', (params) => {
-            client.write('client_cache_status', { enabled: false })
-
-            ds.upstream = client
-
-            console.log('Connected to upstream server')
-
-            const data = { name: 'resource_packs_info', params }
-            ds.emit('clientbound', data, { canceled: false })
-            ds.write('resource_packs_info', params)
-
-            const len = ds.pendingUpstreamPackets.length
-            if (len > 0) {
-                for (let i = 0; i < len; i++) {
-                    const pending = ds.pendingUpstreamPackets[i]
-                    ds.forwardToUpstream(pending.data, pending.packet, pending.modified)
-                }
-
-                ds.pendingUpstreamPackets = [];
+                await client.init()
+                client.connect()
+            } catch (err) {
+                fail(err)
+                return
             }
 
-            client.readPacket = (packet) => ds.readUpstream(packet)
+            client.once('resource_packs_info', (params) => {
+                if (settled) return
+                settled = true
+                clearTimeout(timer)
+                client.write('client_cache_status', { enabled: false })
 
-            this.emit('join', ds, client)
+                ds.upstream = client
+
+                const data = { name: 'resource_packs_info', params }
+                ds.emit('clientbound', data, { canceled: false })
+                ds.write('resource_packs_info', params)
+
+                const len = ds.pendingUpstreamPackets.length
+                if (len > 0) {
+                    for (let i = 0; i < len; i++) {
+                        const pending = ds.pendingUpstreamPackets[i]
+                        ds.forwardToUpstream(pending.data, pending.packet, pending.modified)
+                    }
+
+                    ds.pendingUpstreamPackets = [];
+                }
+
+                client.readPacket = (packet) => ds.readUpstream(packet)
+
+                this.emit('join', ds, client)
+                resolve()
+            })
+
+            client.on('error', (err) => {
+                if (fail(err)) return
+
+                ds.disconnect('Server error: ' + (err?.message ?? err))
+
+                this.upstreams.delete(clientAddr)
+            })
+
+            client.on('close', (reason) => {
+                if (fail(new Error(reason ? String(reason) : 'closed before the login finished'))) return
+
+                ds.disconnect(reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection')
+
+                this.upstreams.delete(clientAddr)
+            })
+
+            this.upstreams.set(clientAddr, client)
         })
-
-        client.on('error', (err) => {
-            console.log(err, "upstream client")
-
-            ds.disconnect('Server error: ' + err.message)
-
-            this.upstreams.delete(clientAddr.hash)
-        })
-
-        client.on('close', (reason) => {
-            const cascading = ds.status === undefined || ds.status === 0 /* Disconnected */
-
-            console.log('>>> upstream Client emitted CLOSE for', clientAddr, '— reason:', reason, cascading ? '(cascading from local close — ds.disconnect will no-op)' : '(upstream-initiated)')
-
-            ds.disconnect(reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection')
-
-            this.upstreams.delete(clientAddr.hash)
-        })
-
-        this.upstreams.set(clientAddr.hash, client)
     }
 
     closeUpstreamConnection(clientAddr) {
-        const up = this.upstreams.get(clientAddr.hash)
-        if (!up) throw Error(`unable to close non-open connection ${clientAddr.hash}`)
+        const up = this.upstreams.get(clientAddr)
+        if (!up) throw Error(`unable to close non open connection ${clientAddr}`)
         up.close()
 
-        this.upstreams.delete(clientAddr.hash)
+        this.upstreams.delete(clientAddr)
     }
 
     onOpenConnection = (conn) => {
@@ -241,12 +282,12 @@ class Relay extends Server {
         this.emit('connect', player)
 
         player.on('login', () => {
-            console.log('Received login from', conn.address)
-            this.openUpstreamConnection(player, conn.address)
+            this.openUpstreamConnection(player, conn.address).catch((e) => {
+                player.disconnect('Could not connect to the destination: ' + (e?.message ?? e))
+            })
         })
 
         player.on('close', (reason) => {
-            console.log('player disconnected', conn.address, reason)
             this.clientCount--
             delete this.clients[conn.address]
         })
@@ -256,6 +297,7 @@ class Relay extends Server {
         for (const [, v] of this.upstreams) {
             v.close(...a)
         }
+        Promise.resolve(this.options.destination?.release?.()).catch(() => { })
 
         super.close(...a)
     }

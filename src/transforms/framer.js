@@ -1,5 +1,12 @@
 const [readVarInt, writeVarInt, sizeOfVarInt] = require('protodef').types.varint
 const zlib = require('zlib')
+const loadSnappy = () => {
+  try {
+    return require('snappy')
+  } catch {
+    throw new Error('The server uses snappy compression. Run "npm install" in the relay folder to install it.')
+  }
+}
 
 class Framer {
   constructor(client) {
@@ -21,6 +28,7 @@ class Framer {
   compress(buffer) {
     switch (this.compressor) {
       case 'deflate': return zlib.deflateRawSync(buffer, { level: this.compressionLevel })
+      case 'snappy': return loadSnappy().compressSync(buffer)
       case 'none': return buffer
     }
   }
@@ -30,6 +38,9 @@ class Framer {
       case 0:
       case 'deflate':
         return zlib.inflateRawSync(buffer, { chunkSize: 512000 })
+      case 1:
+      case 'snappy':
+        return loadSnappy().uncompressSync(buffer)
       case 'none':
       case 255:
         return buffer

@@ -38,7 +38,7 @@ class Connection extends EventEmitter {
     try {
       this.batch.addEncodedPacket(this.serializer.createPacketBuffer({ name, params }))
     } catch (error) {
-      console.log(error)
+      console.error(error)
     }
 
     this.encryptionEnabled ? this.sendEncryptedBatch(this.batch) : this.sendDecryptedBatch(this.batch)
@@ -50,7 +50,7 @@ class Connection extends EventEmitter {
     try {
       this.batch.addEncodedPacket(buffer)
     } catch (error) {
-      console.log(error)
+      console.error(error)
     }
 
     this.encryptionEnabled ? this.sendEncryptedBatch(this.batch) : this.sendDecryptedBatch(this.batch)
@@ -67,7 +67,12 @@ class Connection extends EventEmitter {
 
   sendMCPE(buffer, immediate) {
       try {
-        this.connection.sendReliable(buffer, immediate)
+        this.connection?.sendReliable?.(buffer, immediate)
+      } catch (e) {
+        if (e?.message?.includes('Reliable channel is not open')) {
+          this.emit('close', 'Connection closed')
+          this.status = 0
+        }
       } finally {
         this.batch.flush()
       }

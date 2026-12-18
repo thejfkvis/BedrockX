@@ -33,7 +33,7 @@ async function authenticate(client, options) {
     const signedToken = result.result.signedToken
 
     const [h, payload] = signedToken.split('.').map(k => Buffer.from(k, 'base64'))
-    
+
     client.tokenData = JSON.parse(String(payload))
     client.token = signedToken
     client.emit('session')

@@ -46,13 +46,12 @@
     "varint64": "native",
     "zigzag32": "native",
     "zigzag64": "native",
+    "beargb": "native",
     "uuid": "native",
     "byterot": "native",
     "bitflags": "native",
     "restBuffer": "native",
     "encapsulated": "native",
-    "maybeIncompleteArray": "native",
-    "optionalOnRemaining": "native",
     "nbt": "native",
     "lnbt": "native",
     "nbtLoop": "native",
@@ -2422,7 +2421,7 @@
       ]
     ],
     "PlayerRecords": [
-      "maybeIncompleteArray",
+      "array",
       {
         "countType": "varint",
         "type": "PlayerRecord"
@@ -6574,7 +6573,7 @@
           "name": "color",
           "type": [
             "option",
-            "li32"
+            "beargb"
           ]
         },
         {
@@ -7124,7 +7123,11 @@
                   "2": "sphere",
                   "3": "circle",
                   "4": "text",
-                  "5": "arrow"
+                  "5": "arrow",
+                  "6": "cylinder",
+                  "7": "pyramid",
+                  "8": "ellipsoid",
+                  "9": "cone"
                 }
               }
             ]
@@ -7266,7 +7269,7 @@
           "name": "background_color",
           "type": [
             "option",
-            "li32"
+            "beargb"
           ]
         },
         {
@@ -8850,12 +8853,7 @@
         },
         {
           "name": "device_os",
-          "type": [
-            "optionalOnRemaining",
-            {
-              "type": "DeviceOS"
-            }
-          ]
+          "type": "DeviceOS"
         }
       ]
     ],

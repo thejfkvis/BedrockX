@@ -56,6 +56,7 @@ class NethernetClient {
     this.nethernet.close()
   }
 }
+
 class NethernetServer {
   constructor(options = {}, server) {
     this.onOpenConnection = () => {}
@@ -70,9 +71,11 @@ class NethernetServer {
       ecdhKeyPair: options.ecdhKeyPair,
       maxConnections: options.maxPlayers
     })
+
     this.updateAdvertisement = () => {
       const advertisement = server.getAdvertisement()
       this.nethernet.setAdvertisement(advertisement.toBuffer())
+
       this.nethernet.setServerInfo({
         version: advertisement.gameVersion,
         protocol: advertisement.protocol,
@@ -82,24 +85,31 @@ class NethernetServer {
         maxPlayers: advertisement.playersMax
       })
     }
+
     this.nethernet.on('openConnection', (connection) => {
       connection.sendReliable = (buffer) => connection.send(buffer)
       this.onOpenConnection(connection)
     })
+
     this.nethernet.on('closeConnection', (connection, reason) => {
       this.onCloseConnection(connection, reason)
     })
+
     this.nethernet.on('encapsulated', (buffer, address) => {
       this.onEncapsulated(buffer, address)
     })
+
     this.nethernet.on('error', (e) => console.error('NetherNet server error:', e))
   }
+
   get networkId() {
     return this.nethernet.networkId
   }
+
   async listen() {
     this.updateAdvertisement()
     await this.nethernet.listen()
+
     if (this.signalling) {
       await this.signalling.connect?.()
       this.nethernet.credentials = this.signalling.credentials ?? []
@@ -110,6 +120,7 @@ class NethernetServer {
       })
     }
   }
+  
   close() {
     this.signalling?.destroy?.()
     this.nethernet.close()

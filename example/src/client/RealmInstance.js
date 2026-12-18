@@ -7,14 +7,11 @@ async function createInstance(realm, RAPI) {
     await RAPI.postStorySettings(realm.id, true, true, true, true)
 
     const options = {
-        host: realm.transport === "DEFAULT" ? realm.ip : undefined,
-        port: realm.transport === "DEFAULT" ? realm.port : undefined,
         profilesFolder: "./auth",
         authTitle: Titles.MinecraftIOS,
         deviceType: "iOS",
         flow: "sisu",
-
-        protocolVersion: 2225,
+        protocolVersion: 2259,
         authflow: new Authflow(undefined, "./auth", {
             flow: "sisu",
             authTitle: Titles.MinecraftIOS,
@@ -57,9 +54,9 @@ async function createInstance(realm, RAPI) {
     });
 
     instance.on("error", (error) => {
-        console.log(error)
-
         if (wasKicked) return;
+
+        console.log(error)
 
         instance.emit("kick", { message: String(error) });
     });

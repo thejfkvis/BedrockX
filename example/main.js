@@ -1,8 +1,8 @@
 const prompt = require("prompt-sync")();
 
 const RealmAPI = require("./src/classes/Realm");
-const createInstance = require("./src/client/Instance.js");
-const { createRelay } = require("./src/relay/relay.js");
+const createInstance = require("./src/client/RealmInstance.js");
+const { createRelay } = require("./src/relay/realmRelay.js");
 
 (async () => {
     let RAPI = new RealmAPI();
@@ -13,14 +13,14 @@ const { createRelay } = require("./src/relay/relay.js");
 
     let realm = {};
 
-    console.log(`${"=".repeat(35)}\n`, realms.map((realm, i) => `${i + 1}. ${realm.name}`).join("\n"), `\n${"=".repeat(35)}`);
+    console.log(`${"-".repeat(35)}\n`, realms.map((realm, i) => `-> ${i + 1}. ${realm.name}`).join("\n"), `\n${"-".repeat(35)}`);
 
-    const selection = Number(prompt("Select a number: "));
+    const selection = Number(prompt("--> Select a number: "));
 
     if (selection < 10000) realm = realms[selection - 1];
 
     if (!realm) {
-        console.log(`Invalid choice`);
+        console.log(`---> Invalid choice`);
         process.exit(1);
     }
 
@@ -40,5 +40,5 @@ const { createRelay } = require("./src/relay/relay.js");
     realm.transport = realmIP.networkProtocol;
 
     // Change to createRelay if you want to use a relay, otherwise, keep createInstance
-    createInstance(realm, RAPI);
+    createRelay(realm, RAPI);
 })();

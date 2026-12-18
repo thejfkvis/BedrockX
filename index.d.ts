@@ -1,20 +1,20 @@
 import EventEmitter from 'events'
-import { Authflow, ServerDeviceCodeResponse, Titles } from 'prismarine-auth'
+import { Authflow, ServerDeviceCodeResponse } from 'prismarine-auth'
 
 
 declare module 'bedrockx' {
-    type Version = '1.26.60'
+    type Version = '1.26.70'
 
 
     export interface Options {
-        // The version of Minecraft Bedrock Edition (Current is v1.26.60, and you must always stay up to date!)
+        // The version of Minecraft Bedrock Edition (Current is v1.26.70, and you must always stay up to date!)
         version: Version,
         // IP address of the server to connect to
         host: string,
         // Port number of the server to connect to
         port: number,
-        // Transport protocol to use, DEFAULT is raknet, Both NETHERNET | NETHERNET_JSONRPC is for worlds/realms.
-        protocol: 'DEFAULT' | 'NETHERNET' | 'NETHERNET_JSONRPC',
+        // Transport protocol to use
+        protocol: 'NETHERNET' | 'NETHERNET_JSONRPC' | 'NETHERNET_LAN' | 'NETHERNET_BDS',
         // If using NETHERNET | NETHERNET_JSONRPC protocol, you must provide a networkId
         networkId?: string | bigint,
         // Compression level (0-9, default: 7)
@@ -56,7 +56,7 @@ declare module 'bedrockx' {
 
         // Disconnect from the server
         disconnect(reason?: string): void
-        
+
         // Close the client
         close(): void
     }

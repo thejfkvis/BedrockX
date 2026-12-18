@@ -7,6 +7,7 @@ const getRandomUint64 = () => {
 
   return (BigInt(high) << 32n) | BigInt(low)
 }
+
 const RESERVED = Buffer.from([1, 0, 0, 0, 0, 0, 0, 0])
 
 const createPacketData = (packetName, packetId, senderId, additionalParams = {}) => {
@@ -25,18 +26,23 @@ const sealBuffer = (buf) => {
 
   return Buffer.concat([checksum, encryptedData])
 }
+
 const prepareSecurePacket = (serializer, packetData) => sealBuffer(serializer.createPacketBuffer(packetData))
+
 const WRAPPER_ID = 3
 const WRAPPER_FIXED_OFFSET = 44
+
 const unwrapPacket = (raw) => {
   if (raw.length < 18 || raw.readUInt16LE(2) !== WRAPPER_ID) return null
   const outerSender = raw.readBigUInt64LE(4)
+
   const isInner = (pos) => {
     if (pos < 12 || pos + 14 > raw.length) return false
     if (raw.readUInt16LE(pos) !== raw.length - pos) return false
     if (raw.readUInt16LE(pos + 2) > 2) return false
     return raw.readBigUInt64LE(pos + 4) === outerSender
   }
+
   let offset = isInner(WRAPPER_FIXED_OFFSET) ? WRAPPER_FIXED_OFFSET : -1
   if (offset === -1) {
     for (let pos = 12; pos + 14 <= raw.length; pos++) {
@@ -46,9 +52,12 @@ const unwrapPacket = (raw) => {
       }
     }
   }
+
   if (offset === -1) return null
+
   return { prefix: Buffer.from(raw.subarray(4, offset)), inner: Buffer.from(raw.subarray(offset)) }
 }
+
 const wrapPacket = (innerBuf, prefix) => {
   const inner = Buffer.from(innerBuf)
   inner.writeUInt16LE(inner.length, 0)
@@ -77,11 +86,13 @@ const processSecurePacket = (buffer, deserializer) => {
 
   return { name: packet.data.name, params: packet.data.params, raw: decryptedData }
 }
+
 const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
   const payload = JSON.stringify({ fingerprint: [{ algorithm: "sha-256", digest: fingerprint }] });
   const jws = await new CompactSign(Buffer.from(payload)).setProtectedHeader({ alg: "ES384" }).sign(ecdhKeyPair.privateKey);
   const parts = jws.split(".");
   const fingerprints = `${parts[0]}..${parts[2]}`;
+  
   const data = {
     assertion: JSON.stringify({
       fingerprints,
@@ -92,6 +103,7 @@ const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
       protocol: "default",
     }
   }
+
   return Buffer.from(JSON.stringify(data)).toString('base64')
 }
 

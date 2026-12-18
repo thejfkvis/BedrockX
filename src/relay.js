@@ -45,7 +45,6 @@ class RelayPlayer extends Player {
 
     readUpstream(packet) {
         if (this.status === 0) return
-        const packetId = packet[0];
 
         let des
         try {

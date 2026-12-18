@@ -27,7 +27,7 @@ class Client extends Connection {
         this.compressionLevel = options.compressionLevel
 
         this.options.transport ??= 'NETHERNET'
-        if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NetherNet transports are supported`)
+        if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NETHERNET transports are supported`)
         this.nethernet = {}
 
         if (!options.delayedInit) this.init()
@@ -41,16 +41,7 @@ class Client extends Connection {
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: "secp384r1" })
         this.clientX509 = this.ecdhKeyPair.publicKey.export(der).toString('base64')
         this.privateKeyPEM = this.ecdhKeyPair.privateKey.export(pem)
-        let bdsSignaling = null
-        if (this.options.transport === 'NETHERNET_BDS') {
-            bdsSignaling = new BDSSignaling({
-                baseUrl: `${this.options.scheme ?? 'http'}://${this.options.host}:${this.options.port}`,
-                verifyServerIdentity: this.options.verifyServerIdentity !== false
-            })
-            this.serverInfo = await bdsSignaling.connect()
-            if (this.serverInfo?.version) this.options.version = this.serverInfo.version
-            if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
-        }
+        this.bdsSignaling = null
 
         await authenticate(this, this.options)
 
@@ -76,25 +67,37 @@ class Client extends Connection {
                 }
                 break;
             case "NETHERNET_BDS":
+                this.bdsSignaling = new BDSSignaling({
+                    baseUrl: `${this.options.scheme ?? 'http'}://${this.options.host}:${this.options.port}`,
+                    verifyServerIdentity: this.options.verifyServerIdentity !== false
+                })
+
+                this.serverInfo = await this.bdsSignaling.connect()
+                if (this.serverInfo?.version) this.options.version = this.serverInfo.version
+                if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
+
                 this.connection = new NethernetClient({ networkId: 'bds', token: this.token, ecdhKeyPair: this.ecdhKeyPair, gatherAll: true })
 
                 this.batchHeader = null
                 this.disableEncryption = true
-                this.nethernet.signalling = bdsSignaling
+                this.nethernet.signalling = this.bdsSignaling
+                
                 this.connection.signalHandler = (signal) => {
-                    bdsSignaling.write(signal).catch((error) => {
+                    this.bdsSignaling.write(signal).catch((error) => {
                         if (this.listenerCount('error')) this.emit('error', error)
                         this.close(error.message)
                     })
                 }
-                bdsSignaling.on('signal', (signal) => this.connection.handleSignal(signal))
+
+                this.bdsSignaling.on('signal', (signal) => this.connection.handleSignal(signal))
                 break;
             case "NETHERNET_LAN":
                 this.connection = new NethernetClient({ direct: true, address: this.options.host, port: this.options.port, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
+
                 try {
                     this.legacyChain = await this.options.authflow.getMinecraftBedrockToken(this.clientX509)
-                } catch (e) {
-                }
+                } catch (e) {}
+
                 this.batchHeader = null
                 this.disableEncryption = true
                 break;

@@ -1,6 +1,8 @@
 const { BDSSignaling } = require("../../../src/bds/signaling");
+
 class ServerAPI {
-    constructor() { }
+    constructor() {}
+
     async probe(host, port) {
         let lastError;
         for (const scheme of ["http", "https"]) {
@@ -11,10 +13,13 @@ class ServerAPI {
                 lastError = error;
             }
         }
+
         return { scheme: "http", info: null, reachable: false, error: lastError?.cause?.code || lastError?.message || "no answer" };
     }
+
     async resolve(host, port) {
         const { scheme, info, reachable, error } = await this.probe(host, port);
+
         return {
             reachable,
             error,
@@ -24,4 +29,5 @@ class ServerAPI {
         };
     }
 }
+
 module.exports = ServerAPI;

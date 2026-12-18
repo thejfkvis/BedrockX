@@ -22,19 +22,17 @@ async function createRelay(realm) {
             console.log(`${data.message}`);
         }),
         omitParseErrors: false,
-        protocolVersion: 2225,
+        protocolVersion: 2259,
         compressionAlgorithm: "deflate",
         compressionLevel: 7,
         compressionThreshold: 512,
         destination: {
-            host: realm.transport === "DEFAULT" ? realm.ip : undefined,
-            port: realm.transport === "DEFAULT" ? realm.port : undefined,
             transport: realm.transport,
             networkId: realm.transport.includes("NETHERNET") ? realm.networkId : undefined,
         }
     });
 
-    relay.conLog = console.log;
+    console.log(`Relay started on ${localIp}:${relay.options.port}`)
     relay.listen();
 
     relay.on("connect", async (player) => {

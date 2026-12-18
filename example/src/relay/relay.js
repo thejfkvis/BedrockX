@@ -1,10 +1,14 @@
 const { Authflow, Titles } = require("prismarine-auth");
+
 const Player = require("./player");
 const localIp = require("ip").address();
+
 const { Relay } = require("../../../index");
+
 async function createRelay(realm) {
     const relay = new Relay({
         host: localIp,
+        // The port to start the relay at
         port: 12345,
         profilesFolder: "./auth",
         authTitle: Titles.MinecraftIOS,
@@ -29,11 +33,15 @@ async function createRelay(realm) {
             networkId: realm.transport.includes("NETHERNET") ? realm.networkId : undefined,
         }
     });
+
     relay.conLog = console.log;
     relay.listen();
+
     relay.on("connect", async (player) => {
         console.log("Player connected");
+
         new Player(player);
     });
 }
+
 module.exports = { createRelay }

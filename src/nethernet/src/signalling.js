@@ -4,6 +4,7 @@ const SignalType = {
   CandidateAdd: 'CANDIDATEADD',
   ConnectError: 'CONNECTERROR'
 }
+
 class SignalStructure {
   constructor (type, connectionId, data, networkId, serverNetworkId) {
     this.type = type
@@ -12,12 +13,16 @@ class SignalStructure {
     this.networkId = networkId
     this.serverNetworkId = serverNetworkId
   }
+
   toString () {
     return `${this.type} ${this.connectionId} ${this.data}`
   }
+
   static fromString (message) {
     const [type, connectionId, ...data] = String(message).replace(/^\s+/, '').split(' ')
+
     return new this(type, connectionId, data.join(' '))
   }
 }
+
 module.exports = { SignalStructure, SignalType }

@@ -5,29 +5,39 @@ const { authenticate } = require('./client/auth')
 const { NethernetSignal } = require('./websocket/signal')
 const { NethernetJSONRPC } = require('./websocket/signal-jsonrpc')
 const { BDSSignaling } = require('./bds/signaling')
+
 const JWT = require('jsonwebtoken')
 const crypto = require('crypto')
+
 const steve = require("./skins/steve.json");
+
 const { v3, v4, NIL } = require('uuid')
+
 const pem = { format: 'pem', type: 'sec1' }
 const der = { format: 'der', type: 'spki' }
+
 class Client extends Connection {
     connection
+
     constructor(options) {
         super()
         this.options = { ...options }
         this.compressionAlgorithm = 'none'
         this.compressionThreshold = 512
         this.compressionLevel = options.compressionLevel
+
         this.options.transport ??= 'NETHERNET'
         if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NetherNet transports are supported`)
         this.nethernet = {}
+
         if (!options.delayedInit) this.init()
     }
+
     async init() {
         this.serializer = createSerializer()
         this.deserializer = createDeserializer()
         this.features = { compressorInHeader: true }
+
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: "secp384r1" })
         this.clientX509 = this.ecdhKeyPair.publicKey.export(der).toString('base64')
         this.privateKeyPEM = this.ecdhKeyPair.privateKey.export(pem)
@@ -41,18 +51,25 @@ class Client extends Connection {
             if (this.serverInfo?.version) this.options.version = this.serverInfo.version
             if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
         }
+
         await authenticate(this, this.options)
+
         switch (this.options.transport) {
             case "NETHERNET":
             case "NETHERNET_JSONRPC":
                 try {
                     this.connection = new NethernetClient({ networkId: this.options.networkId, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
+
                     this.batchHeader = null
                     this.disableEncryption = true
+
                     this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+
                     await this.nethernet.signalling.connect()
+
                     this.connection.nethernet.credentials = this.nethernet.signalling.credentials
                     this.connection.nethernet.signalHandler = this.nethernet.signalling.write.bind(this.nethernet.signalling)
+
                     this.nethernet.signalling.on('signal', signal => this.connection.nethernet.handleSignal(signal))
                 } catch (e) {
                     console.error("Failed to initialize Nethernet connection:", e)
@@ -60,6 +77,7 @@ class Client extends Connection {
                 break;
             case "NETHERNET_BDS":
                 this.connection = new NethernetClient({ networkId: 'bds', token: this.token, ecdhKeyPair: this.ecdhKeyPair, gatherAll: true })
+
                 this.batchHeader = null
                 this.disableEncryption = true
                 this.nethernet.signalling = bdsSignaling
@@ -81,31 +99,40 @@ class Client extends Connection {
                 this.disableEncryption = true
                 break;
         }
+
         this.batch.updateCompressionSettings(this)
+
         this.emit('connect_allowed')
     }
+
     connect() {
         if (!this.connection) throw new Error('Connect not currently allowed')
         this._connect()
     }
+
     onEncapsulated = (encapsulated) => {
         this.handle(Buffer.from(encapsulated.buffer))
     }
+
     _connect = async () => {
         this.connection.onConnected = () => {
             this.status = ClientStatus.Connecting
             this.write('request_network_settings', { client_protocol: this.options.protocolVersion })
         }
+
         this.connection.onCloseConnection = (reason) => {
             this.close(reason)
         }
+
         this.connection.onEncapsulated = this.onEncapsulated
         Promise.resolve(this.connection.connect()).catch((err) => this.emit('error', err))
     }
+
     sendLogin() {
         this.status = ClientStatus.Authenticating
         const bds = this.options.transport === 'NETHERNET_BDS'
         const randomId = String(this.tokenData?.randomId || Date.now())
+
         let payload = bds ? {
             ClientRandomId: randomId,
             GameVersion: this.options.version,
@@ -164,8 +191,10 @@ class Client extends Connection {
             payload.ClientRandomId = randomId
             payload.GameVersion = this.options.version
         }
+
         const PlayFabId = this.tokenData.mid.toLowerCase() || "";
         const suffix = bds ? 2 : 5
+
         const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-${suffix}`));
         payload.SkinId = `persona-${PlayFabId || ""}-${suffix}`;
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
@@ -173,6 +202,7 @@ class Client extends Connection {
         const identity = bds
             ? { AuthenticationType: 0, Token: this.token }
             : { AuthenticationType: 0, Certificate: JSON.stringify({ chain: this.legacyChain ?? [] }), Token: this.token }
+
         this.write('login', {
             protocol_version: this.options.protocolVersion,
             tokens: {
@@ -181,12 +211,15 @@ class Client extends Connection {
             }
         })
     }
+
     disconnect(reason = 'Client leaving') {
         if (this.status === ClientStatus.Disconnected) return
+
         this.close(reason)
     }
+
     close(reason) {
-        if (this.status !== ClientStatus.Disconnected) this.emit('close', reason)
+        if (this.status !== ClientStatus.Disconnected) this.emit('close', reason) // Emit close once
         this.batch = null;
         this.connection?.close()
         this.removeAllListeners()
@@ -194,13 +227,16 @@ class Client extends Connection {
         this.nethernet?.signalling?.destroy()
         this.nethernet = null
     }
+
     readPacket(packet) {
         try {
-            var des = this.deserializer.parsePacketBuffer(packet)
+            var des = this.deserializer.parsePacketBuffer(packet) // eslint-disable-line
         } catch (e) {
             this.emit('error', e)
             return
         }
+
+        // Abstract some boilerplate before sending to listeners
         switch (des.data.name) {
             case 'network_settings':
                 const algorithm = des.data.params.compression_algorithm
@@ -211,18 +247,21 @@ class Client extends Connection {
                 this.compressionThreshold = des.data.params.compression_threshold
                 this.compressionReady = true
                 this.batch.updateCompressionSettings(this)
+
                 this.sendLogin()
                 break
             case 'server_to_client_handshake':
                 const [header, payload] = des.data.params.token.split('.', 2).map(part => JSON.parse(Buffer.from(part, 'base64url').toString()))
+
                 if (!this.disableEncryption) {
                     this.secretKeyBytes = crypto.createHash('sha256').update(Buffer.from(payload.salt, 'base64')).update(crypto.diffieHellman({ privateKey: this.ecdhKeyPair.privateKey, publicKey: crypto.createPublicKey({ key: Buffer.from(header.x5u, 'base64'), ...der }) })).digest()
                     this.startEncryption(this.secretKeyBytes.slice(0, 16))
                 }
+
                 this.write('client_to_server_handshake', {})
                 this.status = ClientStatus.Initializing
                 break
-            case 'disconnect':
+            case 'disconnect': // Client kicked
                 this.emit('kick', des.data.params)
                 this.close()
                 break
@@ -240,7 +279,9 @@ class Client extends Connection {
             default:
                 break
         }
+
         this.emit(des.data.name, des.data.params)
     }
 }
+
 module.exports = { Client }

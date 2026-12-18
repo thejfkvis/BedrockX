@@ -6,11 +6,14 @@ const { PACKET_TYPE, createDeserializer, createSerializer } = require('./seriali
 const { SignalStructure, SignalType } = require('./signalling')
 const { createAssertion, createPacketData, getRandomUint64, prepareSecurePacket, processSecurePacket } = require('./util')
 const { RTCPeerConnection, RTCIceCandidate } = require('@roamhq/wrtc')
+
 const PORT = 7551
 const BROADCAST_ADDRESS = '255.255.255.255'
+
 class Client extends EventEmitter {
   constructor(networkId, broadcastAddress = BROADCAST_ADDRESS, token, ecdhKeyPair, opts = {}) {
     super()
+
     this.serverNetworkId = networkId ?? null
     this.direct = Boolean(opts.direct)
     this.pendingCandidates = []
@@ -31,23 +34,31 @@ class Client extends EventEmitter {
       this.socket.on('error', (e) => this.emit('socketError', e))
       this.socket.bind(() => this.socket.setBroadcast(true))
     }
+
     this.serializer = createSerializer()
     this.deserializer = createDeserializer()
+
     this.responses = new Map()
     this.addresses = new Map()
     this.signalHandler = (signal) => this.sendDiscoveryMessage(signal)
+
     this.running = false
     if (!this.gatherAll) {
+
       this.sendDiscoveryRequest()
+
       this.pingInterval = setInterval(() => this.sendDiscoveryRequest(), 2000)
     }
   }
+
   handleCandidate(signal) {
     const raw = typeof signal.data === 'string' ? signal.data : signal.data?.candidate
     const candidate = String(raw ?? '').trim().replace(/^a=/, '')
     if (!candidate) return
+
     if (!this.rtcConnection?.remoteDescription) {
       this.pendingCandidates.push(candidate)
+
       return
     }
     this.addCandidate(candidate)
@@ -62,6 +73,7 @@ class Client extends EventEmitter {
     if (state === 'stable' || state === 'closed') return
     let sdp = String(signal.data).replace(/^a=identity:.*\r?\n/m, '').replace(/\r?\n/g, '\r\n')
     if (!sdp.endsWith('\r\n')) sdp += '\r\n'
+
     try {
       await this.rtcConnection.setRemoteDescription({ type: 'answer', sdp })
     } catch (e) {
@@ -72,22 +84,30 @@ class Client extends EventEmitter {
     this.pendingCandidates = []
     for (const candidate of queued) this.addCandidate(candidate)
   }
+
   async createAssertion(fingerprint, token) {
     return createAssertion(fingerprint, token, this.ecdhKeyPair)
   }
+
   async createOffer() {
     this.rtcConnection = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', ...(this.gatherAll ? { rtcpMuxPolicy: 'require' } : {}) })
     this.connection = new Connection(this, this.connectionId, this.rtcConnection)
+
     const reliable = this.rtcConnection.createDataChannel('ReliableDataChannel', { ordered: true })
     const unreliable = this.rtcConnection.createDataChannel('UnreliableDataChannel', { ordered: false, maxRetransmits: 0 })
     this.connection.setChannels(reliable, unreliable)
+
     this.rtcConnection.onicecandidate = (event) => {
       if (!event.candidate || this.gatherAll) return
+
       if (event.candidate.candidate.includes("tcp") || event.candidate.candidate.includes("::1") || event.candidate.candidate.includes("127.0.0.1")) return;
+
       this.signalHandler(new SignalStructure(SignalType.CandidateAdd, this.connectionId, event.candidate.candidate, this.networkId, this.serverNetworkId))
     }
+
     this.rtcConnection.onconnectionstatechange = () => {
       const state = this.rtcConnection?.connectionState
+
       switch (state) {
         case "connected":
           this.emit('connected', this.connection)
@@ -103,16 +123,23 @@ class Client extends EventEmitter {
       await this.sendGatheredOffer()
       return
     }
+
     const offer = await this.rtcConnection.createOffer()
     const baseSdp = offer.sdp ?? ''
+
     const fingerprint = baseSdp.match(/^a=fingerprint:sha-256\s+(.*)$/m);
     const fingerprintValue = fingerprint[1];
+
     let sdp = baseSdp.replace(/^o=.*$/m, `o=- ${this.networkId} 2 IN IP4 127.0.0.1`);
+
     if (fingerprintValue) {
       const assertion = await this.createAssertion(fingerprintValue, this.token);
+
       sdp = sdp.replace(/^(a=fingerprint:sha-256\s+.*)$/m, `$1\na=identity:${assertion}`);
     }
+
     const localDescription = { type: offer.type, sdp }
+
     await this.rtcConnection.setLocalDescription(localDescription);
     this.signalHandler(new SignalStructure(SignalType.ConnectRequest, this.connectionId, sdp, this.networkId, this.serverNetworkId))
   }
@@ -144,10 +171,13 @@ class Client extends EventEmitter {
       const assertion = await this.createAssertion(fingerprint, this.token)
       sdp = base.replace(/^(a=fingerprint:[^\r\n]*)(\r?\n)/m, (_, line, eol) => `${line}${eol}a=identity:${assertion}${eol}`)
     }
+
     this.signalHandler(new SignalStructure(SignalType.ConnectRequest, this.connectionId, sdp, this.networkId, this.serverNetworkId))
   }
+
   processPacket(buffer, rinfo) {
     const parsedPacket = processSecurePacket(buffer, this.deserializer)
+
     switch (parsedPacket.name) {
       case 'discovery_request':
         break
@@ -161,6 +191,7 @@ class Client extends EventEmitter {
         throw new Error('Unknown packet type')
     }
   }
+
   handleResponse(packet, rinfo) {
     const senderId = BigInt(packet.params.sender_id)
     this.addresses.set(senderId, rinfo)
@@ -171,13 +202,17 @@ class Client extends EventEmitter {
     }
     this.emit('pong', packet.params)
   }
+
   handleMessage(packet) {
     const data = packet.params.data
     if (data === 'Ping') return
+
     const signal = SignalStructure.fromString(data)
     signal.networkId = BigInt(packet.params.sender_id)
+
     this.handleSignal(signal)
   }
+
   handleSignal(signal) {
     switch (signal.type) {
       case SignalType.ConnectResponse:
@@ -185,10 +220,12 @@ class Client extends EventEmitter {
         break
       case SignalType.CandidateAdd:
         if (signal.networkId === this.serverNetworkId) signal.networkId = this.networkId
+
         this.handleCandidate(signal)
         break
     }
   }
+
   sendDiscoveryRequest() {
     if (!this.socket) return
     const packetData = createPacketData('discovery_request', PACKET_TYPE.DISCOVERY_REQUEST, this.networkId)
@@ -199,14 +236,17 @@ class Client extends EventEmitter {
       }
     })
   }
+
   sendDiscoveryMessage(signal) {
     const recipientId = BigInt(signal.serverNetworkId ?? signal.networkId)
     const rinfo = this.addresses.get(recipientId)
     if (!rinfo) return
+
     const packetData = createPacketData('discovery_message', PACKET_TYPE.DISCOVERY_MESSAGE, this.networkId, {
       recipient_id: recipientId,
       data: signal.toString()
     })
+
     const packetToSend = prepareSecurePacket(this.serializer, packetData)
     this.socket.send(packetToSend, rinfo.port, rinfo.address)
   }
@@ -224,18 +264,24 @@ class Client extends EventEmitter {
       this.once('discovered', onFound)
     })
   }
+
   async connect() {
     this.running = true
     if (this.serverNetworkId == null) await this.waitForDiscovery()
+
     await this.createOffer()
   }
+
   send(buffer) {
     this.connection.send(buffer)
   }
+
   ping() {
     this.running = true
+
     this.sendDiscoveryRequest()
   }
+
   close(reason) {
     if (!this.running) return
     clearInterval(this.pingInterval)
@@ -246,4 +292,5 @@ class Client extends EventEmitter {
     this.removeAllListeners()
   }
 }
+
 module.exports = { Client }

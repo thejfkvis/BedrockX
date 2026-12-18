@@ -1,4 +1,5 @@
 const { Client, Server, SignalStructure } = require('./nethernet/index')
+
 class NethernetClient {
   constructor(options = {}) {
     this.connected = false
@@ -6,38 +7,50 @@ class NethernetClient {
     this.onCloseConnection = () => {}
     this.onEncapsulated = () => {}
     const address = options.direct ? options.address : "255.255.255.255"
+
     this.nethernet = new Client(options.networkId, address, options.token, options.ecdhKeyPair, { direct: options.direct, port: options.port, gatherAll: options.gatherAll })
+
     this.nethernet.on('connected', (client) => {
       if (this.connected) return
+
       this.onConnected(client)
       this.connected = true
     });
+
     this.nethernet.on('disconnect', (_id, reason) => {
       this.onCloseConnection(reason)
       this.connected = false
     });
+
     this.nethernet.on('encapsulated', (buffer) => {
       this.onEncapsulated({ buffer })
     });
   }
+
   async connect() {
     await this.nethernet.connect()
   }
+
   sendReliable(data) {
     this.nethernet.send(data)
   }
+
   set credentials(value) {
     this.nethernet.credentials = value
   }
+
   get credentials() {
     return this.nethernet.credentials
   }
+
   set signalHandler(handler) {
     this.nethernet.signalHandler = handler
   }
+
   handleSignal(signal) {
     this.nethernet.handleSignal(signal)
   }
+
   close() {
     this.connected = false
     this.nethernet.close()
@@ -102,4 +115,5 @@ class NethernetServer {
     this.nethernet.close()
   }
 }
+
 module.exports = { NethernetClient, NethernetServer }

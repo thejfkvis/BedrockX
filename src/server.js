@@ -3,10 +3,13 @@ const { createDeserializer, createSerializer } = require('./transforms/serialize
 const { Player } = require('./serverPlayer')
 const { NethernetServerAdvertisement } = require('./server/advertisement')
 const { NethernetServer } = require('./nethernet')
+
 class Server extends EventEmitter {
   constructor(options) {
     super()
+
     this.options = { version: '1.26.70', ...options }
+
     this.transportServer = NethernetServer
     this.advertisement = new NethernetServerAdvertisement({
       motd: this.options.motd ?? 'BedrockX Relay',
@@ -17,13 +20,17 @@ class Server extends EventEmitter {
     })
     this.batchHeader = null
     this.disableEncryption = true
+
     this.features = { compressorInHeader: true }
     this.serializer = createSerializer()
     this.deserializer = createDeserializer()
+    /** @type {Object<string, Player>} */
     this.clients = {}
     this.clientCount = 0
+
     this.setCompressor(this.options.compressionAlgorithm, this.options.compressionLevel, this.options.compressionThreshold)
   }
+
   setCompressor(algorithm, level = 1, threshold = 256) {
     switch (algorithm) {
       case 'none':
@@ -46,12 +53,14 @@ class Server extends EventEmitter {
         break
     }
   }
+
   onOpenConnection = (conn) => {
     const player = new Player(this, conn)
     this.clients[conn.address] = player
     this.clientCount++
     this.emit('connect', player)
   }
+
   onCloseConnection = (conn, reason) => {
     const client = this.clients[conn.address]
     if (!client) return
@@ -59,6 +68,7 @@ class Server extends EventEmitter {
     delete this.clients[conn.address]
     this.clientCount--
   }
+
   onEncapsulated = (buffer, address) => {
     const client = this.clients[address]
     if (!client) return
@@ -70,33 +80,43 @@ class Server extends EventEmitter {
       }
     })
   }
+
   getAdvertisement() {
     if (this.options.advertisementFn) return this.options.advertisementFn()
     this.advertisement.playersOnline = this.clientCount
     return this.advertisement
   }
+
   async listen() {
     const { host, port, extraPorts, maxPlayers, signalling, token, ecdhKeyPair } = this.options
     this.transport = new this.transportServer({ host, port, extraPorts, maxPlayers, signalling, token, ecdhKeyPair }, this)
+
     try {
       await this.transport.listen()
     } catch (e) {
       throw e
     }
+
     this.transport.onOpenConnection = this.onOpenConnection
     this.transport.onCloseConnection = this.onCloseConnection
     this.transport.onEncapsulated = this.onEncapsulated
     this.transport.onClose = (reason) => this.close(reason || 'Transport closed')
+
     this.serverTimer = setInterval(() => this.transport.updateAdvertisement(), 1000)
+
     return { host, port }
   }
+
   async close(disconnectReason = 'Server closed') {
     this.emit('close', disconnectReason)
     for (const caddr in this.clients) this.clients[caddr].disconnect(disconnectReason)
+
     clearInterval(this.serverTimer)
     this.clients = {}
     this.clientCount = 0
+
     this.transport?.close()
   }
 }
+
 module.exports = { Server }

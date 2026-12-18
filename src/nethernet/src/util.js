@@ -1,11 +1,14 @@
 const { encrypt, calculateChecksum, decrypt } = require('./crypto')
 const { CompactSign } = require("jose");
+
 const getRandomUint64 = () => {
   const high = Math.floor(Math.random() * 0xFFFFFFFF)
   const low = Math.floor(Math.random() * 0xFFFFFFFF)
+
   return (BigInt(high) << 32n) | BigInt(low)
 }
 const RESERVED = Buffer.from([1, 0, 0, 0, 0, 0, 0, 0])
+
 const createPacketData = (packetName, packetId, senderId, additionalParams = {}) => {
   return {
     name: packetName,
@@ -19,6 +22,7 @@ const createPacketData = (packetName, packetId, senderId, additionalParams = {})
 const sealBuffer = (buf) => {
   const checksum = calculateChecksum(buf)
   const encryptedData = encrypt(buf)
+
   return Buffer.concat([checksum, encryptedData])
 }
 const prepareSecurePacket = (serializer, packetData) => sealBuffer(serializer.createPacketBuffer(packetData))
@@ -55,17 +59,22 @@ const wrapPacket = (innerBuf, prefix) => {
   inner.copy(out, 4 + prefix.length)
   return out
 }
+
 const processSecurePacket = (buffer, deserializer) => {
   if (buffer.length < 32) throw new Error('Packet is too short')
+
   const decryptedData = decrypt(buffer.slice(32))
   const checksum = calculateChecksum(decryptedData)
+
   if (Buffer.compare(buffer.slice(0, 32), checksum) !== 0) throw new Error('Checksum mismatch')
   const wrapped = unwrapPacket(decryptedData)
   if (wrapped) {
     const inner = deserializer.parsePacketBuffer(wrapped.inner)
     return { name: inner.data.name, params: inner.data.params, raw: decryptedData, wrapper: wrapped.prefix }
   }
+
   const packet = deserializer.parsePacketBuffer(decryptedData)
+
   return { name: packet.data.name, params: packet.data.params, raw: decryptedData }
 }
 const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
@@ -85,4 +94,5 @@ const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
   }
   return Buffer.from(JSON.stringify(data)).toString('base64')
 }
+
 module.exports = { getRandomUint64, createPacketData, prepareSecurePacket, processSecurePacket, createAssertion, sealBuffer, wrapPacket, RESERVED }

@@ -1,6 +1,11 @@
+/* eslint-disable */
 const UUID = require('uuid-1345')
 const minecraft = require('./minecraft')
 const [Read, Write, SizeOf] = [{}, {}, {}]
+
+/**
+ * UUIDs
+ */
 Read.uuid = ['native', (buffer, offset) => {
   return {
     value: UUID.stringify(buffer.slice(offset, 16 + offset)),
@@ -13,6 +18,10 @@ Write.uuid = ['native', (value, buffer, offset) => {
   return offset + 16
 }]
 SizeOf.uuid = ['native', 16]
+
+/**
+ * Rest of buffer
+ */
 Read.restBuffer = ['native', (buffer, offset) => {
   return {
     value: buffer.slice(offset),
@@ -26,6 +35,10 @@ Write.restBuffer = ['native', (value, buffer, offset) => {
 SizeOf.restBuffer = ['native', (value) => {
   return value.length
 }]
+
+/**
+ * Encapsulated data with length prefix
+ */
 Read.encapsulated = ['parametrizable', (compiler, { lengthType, type }) => {
   return compiler.wrapCode(`
   const payloadSize = ${compiler.callType(lengthType, 'offset')}
@@ -57,6 +70,12 @@ SizeOf.encapsulated = ['parametrizable', (compiler, { lengthType, type }) => {
     return (ctx.${lengthType})(payloadSize) + payloadSize
 `.trim())
 }]
+
+/**
+ * Big-endian packed ARGB color (gophertunnel's io.BEARGB).
+ * Wire layout is a big-endian int32 built as A | R<<8 | G<<16 | B<<24,
+ * which serializes as bytes [B, G, R, A]. Exposed as { r, g, b, a }.
+ */
 Read.beargb = ['native', (buffer, offset) => {
   const b = buffer.readUInt8(offset)
   const g = buffer.readUInt8(offset + 1)
@@ -72,6 +91,10 @@ Write.beargb = ['native', (value, buffer, offset) => {
   return offset + 4
 }]
 SizeOf.beargb = ['native', 4]
+
+/**
+ * Read NBT until end of buffer or \0
+ */
 Read.nbtLoop = ['context', (buffer, offset) => {
   const values = []
   while (buffer[offset] != 0) {
@@ -95,6 +118,10 @@ SizeOf.nbtLoop = ['context', (value, buffer, offset) => {
   }
   return size
 }]
+
+/**
+ * Read rotation float encoded as a byte
+ */
 Read.byterot = ['context', (buffer, offset) => {
   const val = buffer.readUint8(offset)
   return { value: (val * (360 / 256)), size: 1 }
@@ -107,12 +134,22 @@ Write.byterot = ['context', (value, buffer, offset) => {
 SizeOf.byterot = ['context', (value, buffer, offset) => {
   return 1
 }]
+
+/**
+ * NBT
+ */
 Read.nbt = ['native', minecraft.nbt[0]]
 Write.nbt = ['native', minecraft.nbt[1]]
 SizeOf.nbt = ['native', minecraft.nbt[2]]
+
 Read.lnbt = ['native', minecraft.lnbt[0]]
 Write.lnbt = ['native', minecraft.lnbt[1]]
 SizeOf.lnbt = ['native', minecraft.lnbt[2]]
+
+/**
+ * Command Packet
+ * - used for determining the size of the following enum
+ */
 Read.enum_size_based_on_values_len = ['parametrizable', (compiler) => {
   return compiler.wrapCode(js(() => {
     if (values_len <= 0xff) return { value: 'byte', size: 0 }
@@ -136,10 +173,13 @@ SizeOf.enum_size_based_on_values_len = ['parametrizable', (compiler) => {
     return 0
   })
 }]
+
 function js (fn) {
   return fn.toString().split('\n').slice(1, -1).join('\n').trim()
 }
+
 function str (fn) {
   return fn.toString() + ')();(()=>{}'
 }
+
 module.exports = { Read, Write, SizeOf }

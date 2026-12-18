@@ -20,6 +20,8 @@
     "prismarine-auth": "^2.7.0",
     "prismarine-nbt": "^2.7.0",
     "protodef": "^1.19.0",
+    "snappy": "^7.2.2",
+    "uuid": "^9.0.1",
     "uuid-1345": "^1.0.2",
     "ws": "^8.18.3"
   }

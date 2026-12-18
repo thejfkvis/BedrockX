@@ -1,6 +1,8 @@
 const { Authflow, Titles } = require("prismarine-auth");
+
 class XboxAPI {
     constructor() { }
+
     async getXboxToken(relyingParty) {
         let flow = new Authflow(undefined, "./auth", {
             flow: "sisu",
@@ -9,15 +11,22 @@ class XboxAPI {
         }, (data) => {
             console.log(`${data.message}`);
         });
+
         let xboxToken = await flow.getXboxToken(relyingParty);
+
         if (typeof xboxToken.userXUID === "string" || typeof xboxToken.userXUID === "number") this.xuid = xboxToken?.userXUID;
+
         return `XBL3.0 x=${xboxToken.userHash};${xboxToken.XSTSToken}`;
     }
+
     async sendPresence(body) {
         const authToken = await this.getXboxToken();
         if (!authToken) return
+
         if (authToken?.errorMsg) return authToken;
+
         body = JSON.stringify(body);
+
         const response = await fetch(`https://userpresence.xboxlive.com/users/xuid(${this.xuid})/devices/current/titles/current`, {
             method: "POST",
             headers: {
@@ -34,6 +43,7 @@ class XboxAPI {
             },
             body
         });
+
         switch (response.status) {
             case 200:
                 return "success";
@@ -41,10 +51,13 @@ class XboxAPI {
                 return { errorMsg: await response.text(), status: response.status };
         }
     }
+
     async sendInGamePresence(realm, inGame) {
         const authToken = await this.getXboxToken();
         if (!authToken) return
+
         if (authToken?.errorMsg) return authToken;
+
         const response = await fetch(`https://clubpresence.xboxlive.com/clubs/${realm.clubId}/users/xuid(${this.xuid})/session?titleFamilyId=3347393a-1a27-4e26-a623-31173bb86ee1`, {
             method: "POST",
             headers: {
@@ -60,6 +73,7 @@ class XboxAPI {
             },
             body: JSON.stringify({ inGame })
         });
+
         switch (response.status) {
             case 204:
                 return "success";
@@ -68,4 +82,5 @@ class XboxAPI {
         }
     }
 }
+
 module.exports = XboxAPI;

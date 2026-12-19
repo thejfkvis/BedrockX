@@ -78,7 +78,7 @@ class Server extends EventEmitter {
     this.extraSockets = []
   }
 
-  listen() {
+ listen() {
     const onMessage = (buffer, rinfo) => {
       try {
         this.processPacket(buffer, rinfo)
@@ -305,15 +305,25 @@ class Server extends EventEmitter {
 
     this.connections.set(id, connection)
 
+    let opened = false
+    const teardownCon= (reason) =>  {
+      if (this.connections.get(id) !== connection) return
+      this.connections.delete(id)
+      try { connection.close() } catch { }
+      try { rtcConnection.close() } catch { }
+      if (opened) this.emit("closeConnection", connection, reason)
+    }
+
     rtcConnection.ondatachannel = ({ channel }) => {
       switch (channel.label) {
         case "ReliableDataChannel":
           connection.setChannels(channel, null)
-
-          channel.onopen = () => {
+          channel.onopen= () => {
+            opened = true;
             connection.flushQueue()
-            this.emit('openConnection', connection)
+            this.emit("openConnection", connection)
           }
+          channel.onclose= () => teardownCon("reliable channel closed!")
 
           break;
         case "UnreliableDataChannel":
@@ -334,10 +344,7 @@ class Server extends EventEmitter {
     rtcConnection.onconnectionstatechange = () => {
       const state = rtcConnection.connectionState
       if (['closed', 'disconnected', 'failed'].includes(state)) {
-        if (this.connections.get(id) !== connection) return
-        this.connections.delete(id)
-        connection.close()
-        this.emit('closeConnection', connection, state)
+        teardownCon(state)
       }
     }
 

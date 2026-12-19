@@ -8,7 +8,7 @@ const { Connection } = require('./connection')
 const { PACKET_TYPE, createDeserializer, createSerializer } = require('./serializer')
 const { SignalStructure, SignalType } = require('./signalling')
 const { createAssertion, createPacketData, getRandomUint64, prepareSecurePacket, processSecurePacket, sealBuffer, wrapPacket, RESERVED } = require('./util')
-
+const loadServerKey = require("../../server/serverKey")
 const { RTCPeerConnection, RTCIceCandidate } = require('@roamhq/wrtc')
 const { createServerIdentity } = require('../../bds/identity')
 
@@ -59,9 +59,9 @@ class Server extends EventEmitter {
     this.httpServers = []
     this.httpCounter = 0
     this.serverInfo = {}
-    this.identityKey = crypto.generateKeyPairSync('ec', { namedCurve: 'secp384r1' })
+    this.identityKey = loadServerKey() ?? crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" })
     this.token = options.token
-    this.ecdhKeyPair = options.ecdhKeyPair
+    this.ecdhKeyPair = loadServerKey();
     this.maxConnections = options.maxConnections ?? Infinity
     this.credentials = []
     this.serializer = createSerializer()

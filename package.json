@@ -13,6 +13,7 @@
   "dependencies": {
     "@jsprismarine/jsbinaryutils": "^5.5.3",
     "@roamhq/wrtc": "^0.9.1",
+    "ip": "^2.0.1",
     "jose": "^6.2.3",
     "json-bigint": "^1.0.0",
     "jsonwebtoken": "^9.0.2",

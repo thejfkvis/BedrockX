@@ -8,9 +8,10 @@ const { Connection } = require('./connection')
 const { PACKET_TYPE, createDeserializer, createSerializer } = require('./serializer')
 const { SignalStructure, SignalType } = require('./signalling')
 const { createAssertion, createPacketData, getRandomUint64, prepareSecurePacket, processSecurePacket, sealBuffer, wrapPacket, RESERVED } = require('./util')
-const loadServerKey = require("../../server/serverKey")
 const { RTCPeerConnection, RTCIceCandidate } = require('@roamhq/wrtc')
 const { createServerIdentity } = require('../../bds/identity')
+
+const loadServerKey = require("../../server/serverKey")
 
 const PORT = 7551
 const ACK_ID = 4
@@ -288,7 +289,7 @@ class Server extends EventEmitter {
   async handleOffer(id, signal, reply, options = {}) {
     if (this.connections.has(id)) return
     if (this.connections.size >= this.maxConnections) {
-      if (!reply) throw new Error('relay is full')
+      if (!reply) throw new Error('Server is full')
 
       reply(new SignalStructure(SignalType.ConnectError, signal.connectionId, 1, this.networkId, signal.serverNetworkId))
 
@@ -306,11 +307,15 @@ class Server extends EventEmitter {
     this.connections.set(id, connection)
 
     let opened = false
-    const teardownCon= (reason) =>  {
+    const teardownCon = (reason) =>  {
       if (this.connections.get(id) !== connection) return
       this.connections.delete(id)
-      try { connection.close() } catch { }
-      try { rtcConnection.close() } catch { }
+
+      try { 
+        connection.close()
+        rtcConnection.close()
+      } catch { }
+
       if (opened) this.emit("closeConnection", connection, reason)
     }
 
@@ -318,13 +323,14 @@ class Server extends EventEmitter {
       switch (channel.label) {
         case "ReliableDataChannel":
           connection.setChannels(channel, null)
-          channel.onopen= () => {
+          
+          channel.onopen = () => {
             opened = true;
             connection.flushQueue()
             this.emit("openConnection", connection)
           }
-          channel.onclose= () => teardownCon("reliable channel closed!")
 
+          channel.onclose = () => teardownCon("Reliable channel closed")
           break;
         case "UnreliableDataChannel":
           connection.setChannels(null, channel)
@@ -343,9 +349,7 @@ class Server extends EventEmitter {
 
     rtcConnection.onconnectionstatechange = () => {
       const state = rtcConnection.connectionState
-      if (['closed', 'disconnected', 'failed'].includes(state)) {
-        teardownCon(state)
-      }
+      if (['closed', 'disconnected', 'failed'].includes(state)) teardownCon(state)
     }
 
     let offer = String(signal.data).replace(/^a=identity:.*\r?\n/m, '').replace(/\r?\n/g, '\r\n')

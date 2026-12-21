@@ -184,7 +184,7 @@ function openRta({ Authorization, timeoutMs = 10000 }) {
                 return
             }
 
-            if (Array.isArray(msg) && msg[0] === 2 && msg[1] === 1) {
+            if (Array.isArray(msg) && msg[1] === 1) {
                 clearTimeout(timer)
                 const connectionId = extractConnectionId(msg)
 

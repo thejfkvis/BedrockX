@@ -2,18 +2,22 @@ const prompt = require("prompt-sync")();
 
 const RealmAPI = require("./src/classes/Realm");
 const { WorldAPI } = require("./src/classes/World");
+const ServerAPI = require("./src/classes/Server");
 
 const createInstance = require("./src/client/RealmInstance.js");
 const createWorldInstance = require("./src/client/WorldInstance.js")
+const createServerInstance = require("./src/client/ServerInstance.js")
 
 const { createRelay } = require("./src/relay/realmRelay.js");
-const { createWorldRelay } = require("./src/relay/worldRelay.js")
+const { createWorldRelay } = require("./src/relay/worldRelay.js");
+const { createServerRelay} = require("./src/relay/serverRelay.js")
 
 /*Modes for Realm or World Connection
 - 0 = Realms
 - 1 = Friends Worlds
+- 2 = Servers
 */ 
-const conMode = 1;
+const conMode = 0;
 
 (async () => {
     switch (conMode) {
@@ -42,30 +46,48 @@ const conMode = 1;
             realm.networkId = realmIP.address;
             realm.transport = realmIP.networkProtocol;
 
+            console.log(`--> Starting for ${realm.name}`)
             // Change to createRelay if you want to use a relay, otherwise, keep createInstance
             createInstance(realm, RAPI);
             break;
         case 1:
-            const api = new WorldAPI()
-            await api.authorization()
+            const Wapi = new WorldAPI()
+            await Wapi.authorization()
 
-            console.log(`Signed in: ${await api.selfXuid()}`);
+            console.log(`Signed in: ${await Wapi.selfXuid()}`);
 
-            const worlds = await api.listFriendWorlds();
+            const worlds = await Wapi.listFriendWorlds();
             if (!worlds.length) throw new Error("No Friends worlds found")
 
             console.log(`${"-".repeat(35)}\n`,worlds.map((w, i) => `${i + 1}. ${w.owner ?? w.ownerXuid ?? "Unknown"} : ${w.name ?? "World"}`).join("\n"), `\n${"-".repeat(35)}`);
 
             const input = prompt("--> Select a Number: ").trim();
-            const world = /^\d+$/.test(input) ? worlds[Number(input) - 1] : await api.resolve(input);
+            const world = /^\d+$/.test(input) ? worlds[Number(input) - 1] : await Wapi.resolve(input);
             if (!world) console.log("--> World Not Found!");
 
             if (!world.nethernet) throw new Error("World doesnt use NetherNet!");
             if (world.networkId === undefined) throw new Error("No NetherNet ID")
             
-            console.log(`--> Attempting to Join ${world.name ?? "World"}...`);
-            // Change to createRelay if you want to use a relay, otherwise, keep createInstance
-            await createWorldInstance(world, api);
+            console.log(`--> Starting for ${world.name ?? "World"}...`);
+            // Change to createWorldRelay if you want to use a relay, otherwise, keep createWorldInstance
+            await createWorldInstance(world, Wapi);
+            break;
+        case 2: 
+            const Sapi = new ServerAPI(); 
+
+            let host = "127.0.0.1" //change to the Host / Ip of the Server
+            const port = 19132; //change to the Port of the Server
+
+            const server = await Sapi.resolve(host, port)
+
+            if (!server.reachable) throw new Error(`Server not reachable`, server)
+            if (server.error) throw new Error(`Server threw Error`, server.error)
+            if (!server.destination?.host || !server.destination?.port || !server.destination?.scheme || !server.destination.transport) 
+                throw new Error(`Missing Destination fields`)
+            
+            console.log(`--> Starting for ${server.name}`)
+            // Change to createServerRelay if you want to use a relay otherwise, keep createServerInstance
+            await createServerInstance(server)
             break;
         default:
             throw new Error("Invalid Connection Mode")

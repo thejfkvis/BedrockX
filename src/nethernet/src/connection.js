@@ -67,9 +67,7 @@ class Connection {
     return this.sendNow(payload)
   }
 
-  sendNow(data) {
-    const payload = ensureBuffer(data)
-
+  sendNow(payload) {
     if (!this.reliable || this.reliable.readyState !== 'open') return false
     if (!this.unreliable || this.unreliable.readyState !== 'open') return false
 

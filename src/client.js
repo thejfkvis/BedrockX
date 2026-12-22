@@ -11,7 +11,7 @@ const crypto = require('crypto')
 
 const steve = require("./skins/steve.json");
 
-const { v3, v4, NIL } = require('uuid')
+const { v4 } = require('uuid')
 
 const pem = { format: 'pem', type: 'sec1' }
 const der = { format: 'der', type: 'spki' }
@@ -52,7 +52,6 @@ class Client extends Connection {
                     this.connection = new NethernetClient({ networkId: this.options.networkId, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
 
                     this.batchHeader = null
-                    this.disableEncryption = true
 
                     this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
 
@@ -79,7 +78,6 @@ class Client extends Connection {
                 this.connection = new NethernetClient({ networkId: 'bds', token: this.token, ecdhKeyPair: this.ecdhKeyPair, gatherAll: true })
 
                 this.batchHeader = null
-                this.disableEncryption = true
                 this.nethernet.signalling = this.bdsSignaling
                 
                 this.connection.signalHandler = (signal) => {
@@ -99,7 +97,6 @@ class Client extends Connection {
                 } catch (e) {}
 
                 this.batchHeader = null
-                this.disableEncryption = true
                 break;
         }
 
@@ -133,11 +130,9 @@ class Client extends Connection {
 
     sendLogin() {
         this.status = ClientStatus.Authenticating
-        const bds = this.options.transport === 'NETHERNET_BDS'
-        const randomId = String(this.tokenData?.randomId || Date.now())
-
-        let payload = bds ? {
-            ClientRandomId: randomId,
+  
+        let payload = {
+            ClientRandomId: Date.now(),
             GameVersion: this.options.version,
             CurrentInputMode: 2,
             DefaultInputMode: 2,
@@ -168,48 +163,21 @@ class Client extends Connection {
             CompatibleWithClientSideChunkGen: true,
             ...steve,
             ...this.options.skinData
-        } : {
-            GameVersion: this.options.version,
-            PersonaSkin: true,
-            DeviceOS: 2,
-            DeviceId: v3(v4(), NIL).replace(/-/g, '').toUpperCase(),
-            DeviceModel: 'iPhone14,3',
-            CurrentInputMode: 2,
-            DefaultInputMode: 2,
-            SelfSignedId: v3(v4(), NIL),
-            GUIScale: 0,
-            UIProfile: 1,
-            LanguageCode: 'en_US',
-            MaxViewDistance: 12,
-            MemoryTier: 4,
-            PlatformType: 1,
-            GraphicsMode: 1,
-            TrustedSkin: true,
-            OverrideSkin: false,
-            ...steve,
-            ...this.options.skinData
         }
+
         if (this.options.nonce) payload.Nonce = this.options.nonce
-        if (bds) {
-            payload.ClientRandomId = randomId
-            payload.GameVersion = this.options.version
-        }
 
         const PlayFabId = this.tokenData.mid.toLowerCase() || "";
-        const suffix = bds ? 2 : 5
 
-        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-${suffix}`));
-        payload.SkinId = `persona-${PlayFabId || ""}-${suffix}`;
+        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-5`));
+        payload.SkinId = `persona-${PlayFabId || ""}-5`;
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
         payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
-        const identity = bds
-            ? { AuthenticationType: 0, Token: this.token }
-            : { AuthenticationType: 0, Certificate: JSON.stringify({ chain: this.legacyChain ?? [] }), Token: this.token }
 
         this.write('login', {
             protocol_version: this.options.protocolVersion,
             tokens: {
-                identity: JSON.stringify(identity),
+                identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
                 client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
             }
         })
@@ -243,9 +211,7 @@ class Client extends Connection {
         switch (des.data.name) {
             case 'network_settings':
                 const algorithm = des.data.params.compression_algorithm
-                this.compressionAlgorithm = algorithm === 'snappy' || algorithm === 1
-                    ? 'snappy'
-                    : (algorithm === 'none' || algorithm === 65535 ? 'none' : 'deflate')
+                this.compressionAlgorithm = algorithm === 'snappy' || algorithm === 1 ? 'snappy' : (algorithm === 'none' || algorithm === 65535 ? 'none' : 'deflate')
                 this.compressionHeader = this.compressionAlgorithm === 'snappy' ? 1 : (this.compressionAlgorithm === 'none' ? 255 : 0)
                 this.compressionThreshold = des.data.params.compression_threshold
                 this.compressionReady = true
@@ -254,13 +220,6 @@ class Client extends Connection {
                 this.sendLogin()
                 break
             case 'server_to_client_handshake':
-                const [header, payload] = des.data.params.token.split('.', 2).map(part => JSON.parse(Buffer.from(part, 'base64url').toString()))
-
-                if (!this.disableEncryption) {
-                    this.secretKeyBytes = crypto.createHash('sha256').update(Buffer.from(payload.salt, 'base64')).update(crypto.diffieHellman({ privateKey: this.ecdhKeyPair.privateKey, publicKey: crypto.createPublicKey({ key: Buffer.from(header.x5u, 'base64'), ...der }) })).digest()
-                    this.startEncryption(this.secretKeyBytes.slice(0, 16))
-                }
-
                 this.write('client_to_server_handshake', {})
                 this.status = ClientStatus.Initializing
                 break

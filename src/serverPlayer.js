@@ -95,8 +95,8 @@ class Player extends Connection {
 
         const token = JWT.sign({ salt: salt.toString('base64') }, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
         const skipHandshake = this.disableEncryption && process.env.RELAY_SKIP_HANDSHAKE !== '0'
-        if (!skipHandshake) {
 
+        if (!skipHandshake) {
             this.write('server_to_client_handshake', { token })
 
             const initial = this.secretKeyBytes.slice(0, 16)
@@ -108,6 +108,7 @@ class Player extends Connection {
         this.version = clientVer
 
         this.emit('login', { user: this.userData }) // emit events for user
+        
         if (skipHandshake) this.onHandshake()
     }
 

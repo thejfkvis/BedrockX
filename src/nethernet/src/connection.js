@@ -62,29 +62,39 @@ class Connection {
       return 0
     }
 
-    if (this.reliable.readyState === 'closed' || this.reliable.readyState === 'closing') {
-      return 0
-    }
+    if (this.reliable.readyState === 'closed' || this.reliable.readyState === 'closing') return 0
 
     return this.sendNow(payload)
   }
 
   sendNow(data) {
-    const segments = Math.ceil(data.length / MAX_MESSAGE_SIZE)
+    const payload = ensureBuffer(data)
+
+    if (!this.reliable || this.reliable.readyState !== 'open') return false
+    if (!this.unreliable || this.unreliable.readyState !== 'open') return false
+
+    if (payload.length <= MAX_MESSAGE_SIZE) {
+      const frame = Buffer.allocUnsafe(payload.length + 1)
+      payload.copy(frame, 1)
+
+      this.unreliable.send(frame)
+
+      return payload.length
+    }
+
+    const segments = Math.ceil(payload.length / MAX_MESSAGE_SIZE)
     const buffers = Array(segments)
 
-    for (let i = 0; i < segments; i++) {
-      buffers[i] = data.slice(i * MAX_MESSAGE_SIZE, Math.min((i + 1) * MAX_MESSAGE_SIZE, data.length))
+    for (let i = 0; i < segments; i++) buffers[i] = payload.subarray(i * MAX_MESSAGE_SIZE, Math.min((i + 1) * MAX_MESSAGE_SIZE, payload.length))
+
+    for (let j = 0; j < buffers.length; j++) {
+      const message = Buffer.allocUnsafe(1 + buffers[j].length)
+      message[0] = segments - 1 - j
+      buffers[j].copy(message, 1)
+      this.reliable.send(message)
     }
 
-    for (let i = 0; i < buffers.length; i++) {
-      const message = Buffer.allocUnsafe(1 + buffers[i].length)
-      message[0] = segments - 1 - i
-      buffers[i].copy(message, 1)
-      this.reliable?.send(message)
-    }
-
-    return data.length
+    return payload.length
   }
 
   flushQueue() {

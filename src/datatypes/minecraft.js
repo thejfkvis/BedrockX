@@ -5,15 +5,15 @@ const UUID = require('uuid-1345')
 const protoLE = nbt.protos.little
 const protoLEV = nbt.protos.littleVarint
 
-function readUUID (buffer, offset) {
+function readUUID(buffer, offset) {
   if (offset + 16 > buffer.length) { throw new Error('Reached end of buffer') }
   return {
-    value: UUID.stringify(buffer.slice(offset, 16 + offset)),
+    value: UUID.stringify(buffer.subarray(offset, 16 + offset)),
     size: 16
   }
 }
 
-function writeUUID (value, buffer, offset) {
+function writeUUID(value, buffer, offset) {
   const buf = UUID.parse(value)
   buf.copy(buffer, offset)
   return offset + 16
@@ -21,28 +21,28 @@ function writeUUID (value, buffer, offset) {
 
 // Little Endian + varints
 
-function readNbt (buffer, offset) {
+function readNbt(buffer, offset) {
   return protoLEV.read(buffer, offset, 'nbt')
 }
 
-function writeNbt (value, buffer, offset) {
+function writeNbt(value, buffer, offset) {
   return protoLEV.write(value, buffer, offset, 'nbt')
 }
 
-function sizeOfNbt (value) {
+function sizeOfNbt(value) {
   return protoLEV.sizeOf(value, 'nbt')
 }
 
 // Little Endian
 
-function readNbtLE (buffer, offset) {
+function readNbtLE(buffer, offset) {
   const r = protoLE.read(buffer, offset, 'nbt')
   // End size is 3 for some reason
   if (r.value.type === 'end') return { value: r.value, size: 1 }
   return r
 }
 
-function writeNbtLE (value, buffer, offset) {
+function writeNbtLE(value, buffer, offset) {
   if (value.type === 'end') {
     buffer.writeInt8(0, offset)
     return offset + 1
@@ -50,12 +50,12 @@ function writeNbtLE (value, buffer, offset) {
   return protoLE.write(value, buffer, offset, 'nbt')
 }
 
-function sizeOfNbtLE (value) {
+function sizeOfNbtLE(value) {
   if (value.type === 'end') return 1
   return protoLE.sizeOf(value, 'nbt')
 }
 
-function readEntityMetadata (buffer, offset, _ref) {
+function readEntityMetadata(buffer, offset, _ref) {
   const type = _ref.type
   const endVal = _ref.endVal
 
@@ -77,7 +77,7 @@ function readEntityMetadata (buffer, offset, _ref) {
   }
 }
 
-function writeEntityMetadata (value, buffer, offset, _ref2) {
+function writeEntityMetadata(value, buffer, offset, _ref2) {
   const type = _ref2.type
   const endVal = _ref2.endVal
 
@@ -89,7 +89,7 @@ function writeEntityMetadata (value, buffer, offset, _ref2) {
   return offset + 1
 }
 
-function sizeOfEntityMetadata (value, _ref3) {
+function sizeOfEntityMetadata(value, _ref3) {
   const type = _ref3.type
 
   let size = 1
@@ -99,7 +99,7 @@ function sizeOfEntityMetadata (value, _ref3) {
   return size
 }
 
-function readIpAddress (buffer, offset) {
+function readIpAddress(buffer, offset) {
   const address = buffer[offset] + '.' + buffer[offset + 1] + '.' + buffer[offset + 2] + '.' + buffer[offset + 3]
   return {
     size: 4,
@@ -107,7 +107,7 @@ function readIpAddress (buffer, offset) {
   }
 }
 
-function writeIpAddress (value, buffer, offset) {
+function writeIpAddress(value, buffer, offset) {
   const address = value.split('.')
 
   address.forEach(function (b) {
@@ -118,7 +118,7 @@ function writeIpAddress (value, buffer, offset) {
   return offset
 }
 
-function readEndOfArray (buffer, offset, typeArgs) {
+function readEndOfArray(buffer, offset, typeArgs) {
   const type = typeArgs.type
   let cursor = offset
   const elements = []
@@ -133,7 +133,7 @@ function readEndOfArray (buffer, offset, typeArgs) {
   }
 }
 
-function writeEndOfArray (value, buffer, offset, typeArgs) {
+function writeEndOfArray(value, buffer, offset, typeArgs) {
   const type = typeArgs.type
   const self = this
   value.forEach(function (item) {
@@ -142,7 +142,7 @@ function writeEndOfArray (value, buffer, offset, typeArgs) {
   return offset
 }
 
-function sizeOfEndOfArray (value, typeArgs) {
+function sizeOfEndOfArray(value, typeArgs) {
   const type = typeArgs.type
   let size = 0
   for (let i = 0; i < value.length; ++i) {

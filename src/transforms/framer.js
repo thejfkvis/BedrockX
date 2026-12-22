@@ -50,12 +50,12 @@ class Framer {
 
   static decode(client, buf) {
     if (client.batchHeader && buf[0] !== client.batchHeader) throw Error(`bad batch packet header, received: ${buf[0]}, expected: ${client.batchHeader}`)
-    const buffer = buf.slice(client.batchHeader ? 1 : 0)
+    const buffer = buf.subarray(client.batchHeader ? 1 : 0)
 
     let decompressed
 
     if (client.compressionReady) {
-      decompressed = this.decompress(buffer[0], buffer.slice(1))
+      decompressed = this.decompress(buffer[0], buffer.subarray(1))
     } else {
       try {
         decompressed = this.decompress(client.compressionAlgorithm, buffer)
@@ -103,7 +103,7 @@ class Framer {
       const { value, size } = readVarInt(buffer, offset);
       offset += size;
 
-      const packet = buffer.slice(offset, offset + value);
+      const packet = buffer.subarray(offset, offset + value);
       packets.push(packet);
 
       offset += value;

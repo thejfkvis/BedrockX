@@ -5,6 +5,7 @@ const { WorldAPI } = require("./src/classes/World");
 const ServerAPI = require("./src/classes/Server");
 
 const createInstance = require("./src/client/RealmInstance.js");
+const createLANInstance = require("./src/client/LanInstance.js")
 const createWorldInstance = require("./src/client/WorldInstance.js")
 const createServerInstance = require("./src/client/ServerInstance.js")
 
@@ -17,6 +18,7 @@ const { createServerRelay } = require("./src/relay/serverRelay.js")
     - 0 = Realms
     - 1 = Friends Worlds
     - 2 = Servers
+    - 3 = LAN
 */
 const conMode = 0;
 
@@ -73,7 +75,7 @@ const conMode = 0;
             // Change to createWorldRelay if you want to use a relay, otherwise, keep createWorldInstance
             createWorldInstance(world, WAPI);
             break;
-        case 2:
+        case 2: {
             const SAPI = new ServerAPI();
 
             let host = "127.0.0.1" // Change to the Host / IP of the Server
@@ -89,6 +91,14 @@ const conMode = 0;
             // Change to createServerRelay if you want to use a relay otherwise, keep createServerInstance
             createServerInstance(server)
             break;
+        }
+        case 3: {
+            let host = "127.0.0.1" // IP of the Device on your Network
+            const port = 7551; // Always 7551
+
+            createLANInstance(host, port)
+            break;
+        }
         default:
             throw new Error("Invalid Connection Mode")
     }

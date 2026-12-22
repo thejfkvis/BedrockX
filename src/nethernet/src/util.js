@@ -72,10 +72,10 @@ const wrapPacket = (innerBuf, prefix) => {
 const processSecurePacket = (buffer, deserializer) => {
   if (buffer.length < 32) throw new Error('Packet is too short')
 
-  const decryptedData = decrypt(buffer.slice(32))
+  const decryptedData = decrypt(buffer.subarray(32))
   const checksum = calculateChecksum(decryptedData)
 
-  if (Buffer.compare(buffer.slice(0, 32), checksum) !== 0) throw new Error('Checksum mismatch')
+  if (Buffer.compare(buffer.subarray(0, 32), checksum) !== 0) throw new Error('Checksum mismatch')
   const wrapped = unwrapPacket(decryptedData)
   if (wrapped) {
     const inner = deserializer.parsePacketBuffer(wrapped.inner)
@@ -92,7 +92,7 @@ const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
   const jws = await new CompactSign(Buffer.from(payload)).setProtectedHeader({ alg: "ES384" }).sign(ecdhKeyPair.privateKey);
   const parts = jws.split(".");
   const fingerprints = `${parts[0]}..${parts[2]}`;
-  
+
   const data = {
     assertion: JSON.stringify({
       fingerprints,

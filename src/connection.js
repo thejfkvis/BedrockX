@@ -90,12 +90,8 @@ class Connection extends EventEmitter {
 
   handle(buffer) { // handle encapsulated
     if (!this.batchHeader || buffer[0] === this.batchHeader) { // wrapper
-      if (this.encryptionEnabled) {
-        this.decrypt(buffer.slice(1))
-      } else {
         const packets = Framer.decode(this, buffer)
         for (let i = 0; i < packets.length; i++) this.readPacket(packets[i])
-      }
     } else {
       throw Error('Bad packet header ' + buffer[0])
     }

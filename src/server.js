@@ -18,6 +18,7 @@ class Server extends EventEmitter {
       protocol: this.options.protocolVersion ?? 2259,
       gameVersion: this.options.version
     })
+    
     this.batchHeader = null
     this.disableEncryption = true
 

@@ -12,11 +12,9 @@ function sanitise(name) {
   if (reserved.has(n)) n = n + "_"
   return n
 }
-
 function ident(name) {
   return sanitise(name)
 }
-
 function typeIdent(name) {
   let n = sanitise(name).replace(/(^|_)([a-z])/g, (_, __, c) => c.toUpperCase())
   n = n.replace(/_/g, "");

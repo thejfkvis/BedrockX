@@ -18,7 +18,6 @@ const primitives = {
   pstring: "string",
   buffer: "Uint8Array"
 };
-
 const natives = {
   nbt: "NBT",
   lnbt: "NBT",
@@ -28,12 +27,10 @@ const natives = {
   Varint128: "bigint",
   varint128: "bigint"
 };
-
 const rename = {
   string: "ProtocolString",
   boolean: "ProtocolBool"
 };
-
 const implicit = new Set([...Object.keys(primitives), ...Object.keys(natives)]);
 
 module.exports = {primitives, natives, rename, implicit };

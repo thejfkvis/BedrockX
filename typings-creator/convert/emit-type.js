@@ -28,17 +28,14 @@ function emitSwitch(node, registry) {
   if (node.default) parts.push(emitType(node.default, registry))
   return union(parts)
 }
-
 function emitContainer(node, registry) {
   const fields = node.fields.map(f => ({ name: f.name, type: emitType(f.type, registry) }))
   return objectOf(fields)
 }
-
 function emitBitflags(node) {
   const fields = node.flags.map(f => ({ name: f, type: "boolean" }))
   return objectOf(fields)
 }
-
 function emitBitfield(node) {
   const b = node.body
   const fields = (b.fields || []).map(f => ({name: f.name, type: "number" }))

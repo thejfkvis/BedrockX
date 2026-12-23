@@ -1,38 +1,39 @@
 import type { ServerBoundPacketName } from "./packet_names";
-import type { PacketOf } from "./packets";
+import type { AnyPacket, PacketOf } from "./packets";
 
-type PlayerEvents = { [K in ServerBoundPacketName]: PacketOf<K> } & {
-  kick: { message: string }
-  error: unknown
-  close: undefined
-}
+type Listener<T> = (data: T, info?: PacketEventInfo) => void;
+type EventEmitter<E> = {
+  on<K extends keyof E>(event: K, listener: (data: E[K]) => void): void;
+  emit<K extends keyof E>(event: K, data: E[K]): void;
+};
 
-export type RelayPlayer = {
-  on<E extends keyof PlayerEvents>(event: E, listener: (data: PlayerEvents[E]) => void): void
-  emit<E extends keyof PlayerEvents>(event: E, data: PlayerEvents[E]): void
-  write<N extends ServerBoundPacketName>(name: N, params: PacketOf<N>): void
-  write<N extends ServerBoundPacketName>(name: `serverbound_${N}`, params: PacketOf<N>): void
-  upstream: {
-    write<N extends ServerBoundPacketName>(name: N, params: PacketOf<N>): void,
-    write<N extends ServerBoundPacketName>(name: `serverbound_${N}`, params: PacketOf<N>): void
-  }
-}
+type PacketEventInfo = {
+  data: AnyPacket;
+  canceled?: boolean;
+  modified?: boolean;
+};
 
-type RelayEvents = {
-  connect: RelayPlayer
-  error: unknown
-  close: undefined
-}
-export type Relay = {
-  on<E extends keyof RelayEvents>(event: E, listener: (data: RelayEvents[E]) =>  void): void
-  emit<E extends keyof RelayEvents>(event: E, data: RelayEvents[E]): void;
-  listen(): void;
+export type PlayerEvents = {
+  clientbound: AnyPacket;
+  serverbound: AnyPacket;
+};
+
+type WritePacket = {
+  write<N extends ServerBoundPacketName>(name: N | `serverbound_${N}`, params: PacketOf<N>): void;
+};
+
+export type RelayPlayer = EventEmitter<PlayerEvents> & WritePacket & {
+  upstream: WritePacket;
+};
+
+export type RelayEvents = {
+  connect: RelayPlayer;
+  error: unknown;
+  close: undefined;
+};
+
+export type Relay = EventEmitter<RelayEvents> & {
+  listen(): Promise<{ host: string; port: number }>;
   close(): void;
-  options: {
-    port: number;
-    [key: string]: unknown
-  }
-}
-
-
-export type { PlayerEvents, RelayEvents }
+  options: { port: number; [key: string]: unknown };
+};

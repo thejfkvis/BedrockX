@@ -8,19 +8,25 @@ function emitPackets(packets, registry) {
 
   lines.push("import type { PacketName } from \"./packet_names\"")
   lines.push("")
+
   for (const p of packets) {
     const iface = "Packet" + typeIdent(p.shortName)
     const variants = p.irVariants || [[]]
     lines.push(render(iface, variants, registry))
     byDir[p.direction].push({ iface, short: p.shortName })
   }
+
   lines.push("")
   lines.push("export interface ServerBoundPacketParams {")
+
   for (const p of byDir.toServer) lines.push("  " + JSON.stringify(p.short) + ": " + p.iface + ";")
+
   lines.push("}")
   lines.push("")
   lines.push("export interface ClientBoundPacketParams {")
+
   for (const p of byDir.toClient) lines.push("  " + JSON.stringify(p.short) + ": " + p.iface + ";")
+    
   lines.push("}")
   lines.push("")
   lines.push("export type PacketOf<N extends PacketName> =")
@@ -39,15 +45,18 @@ function render(name, variants, registry) {
     const body = variants[0].map(f => "  " + f.name + ": " + emitType(f.type, registry) + ";")
     return "export interface " + name + " {\n" + body.join("\n") + "\n}"
   }
+
   const parts = variants.map(fs => {
     const body = fs.map(f => "  " + f.name + ": " + emitType(f.type, registry) + ";")
     return "{\n" + body.join("\n") + "\n}"
   })
+  
   return "export type " + name + " = " + union(parts) + ";"
 }
 function emitPacketNames(packets) {
   const server = packets.filter(p => p.direction === "toServer").map(p => JSON.stringify(p.shortName))
   const client = packets.filter(p => p.direction === "toClient").map(p => JSON.stringify(p.shortName))
+
   const lines = []
   lines.push("export type ServerBoundPacketName =")
   lines.push(server.length ? "  | " + server.join("\n  | ") : "  never")
@@ -56,6 +65,7 @@ function emitPacketNames(packets) {
   lines.push(client.length ? "  | " + client.join("\n  | ") : "  never")
   lines.push("")
   lines.push("export type PacketName = ServerBoundPacketName | ClientBoundPacketName")
+
   return lines.join("\n")
 }
 

@@ -5,6 +5,7 @@ function load(file) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"))
   return createProtocol(overlays(raw))
 }
+
 function overlays(raw) {
   if (!Array.isArray(raw.before)) return raw
   const base = { ...raw }

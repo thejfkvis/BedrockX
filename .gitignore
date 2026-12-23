@@ -142,3 +142,6 @@ auth
 
 # runtime data like the server key for the realy server to prevent "Trust Server" Popup every time
 runtime
+
+# Updater Cache
+/updater

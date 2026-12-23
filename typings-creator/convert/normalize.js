@@ -94,10 +94,8 @@ function anonVariants(f, registry) {
 
   return [[{ name: "_anon", type: expand(node, registry) }]]
 }
-
 function anonVariants(f, registry) {
   if (f.type.kind === "container") return expandFields(f.type.fields, registry)
-
   return [[{ name: f.name || "_anon", type: expand(f.type, registry) }]];
 }
 

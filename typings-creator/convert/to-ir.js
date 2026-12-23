@@ -15,7 +15,6 @@ function toIR(protocol, registry) {
     if (raw === "native") continue
     if (name.startsWith("packet_")) continue;
     if (raw && raw.id !== undefined && raw.fields) continue
-
     registry.cacheIR(name, convert(raw, registry))
   }
 
@@ -51,7 +50,7 @@ function fromString(s, registry) {
   return ir.voidNode()
 }
 
-function fromString(s) {
+function fromString(s, registry) {
   if (s === "void") return ir.voidNode()
   if (primitives[s]) return ir.primitive(s)
   if (natives[s]) return ir.native(s)
@@ -124,11 +123,9 @@ function checkRefs(protocol, registry) {
 
   return ir.switchNode(body.compareTo, cases, def)
 }
-
 function checkRefs(protocol, registry) {
   const packetNames = new Set(protocol.packets.map(p => p.fullName))
   const missing = new Set()
-  
   const visit = node => {
     if (!node) return
 

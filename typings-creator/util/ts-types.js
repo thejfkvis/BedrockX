@@ -24,7 +24,6 @@ function optional(t) {
 function arrayOf(t) {
   return wrap(t) + "[]"
 }
-
 function optional(t) {
   return wrap(t) + " | undefined"
 }

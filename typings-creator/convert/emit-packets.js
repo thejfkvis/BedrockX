@@ -30,13 +30,10 @@ function emitPackets(packets, registry) {
 
   lines.push("")
   lines.push("export interface ServerBoundPacketParams {")
-
   for (const p of byDir.toServer) lines.push("  " + JSON.stringify(p.short) + ": " + p.iface + ";")
-    
   lines.push("}")
   lines.push("")
   lines.push("export interface ClientBoundPacketParams {")
-
   for (const p of byDir.toClient) lines.push("  " + JSON.stringify(p.short) + ": " + p.iface + ";")
     
 >>>>>>> f19c51e (Modify typings)
@@ -76,7 +73,6 @@ function emitPacketNames(packets) {
 
   return "export type " + name + " = " + union(parts) + ";"
 }
-
 function emitPacketNames(packets) {
   const server = packets.filter(p => p.direction === "toServer").map(p => JSON.stringify(p.shortName))
   const client = packets.filter(p => p.direction === "toClient").map(p => JSON.stringify(p.shortName))

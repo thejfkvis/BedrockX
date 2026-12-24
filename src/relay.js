@@ -1,6 +1,28 @@
 const { Client } = require('./client')
 const { Server } = require('./server')
 const { Player } = require('./serverPlayer')
+const { BDSSignaling } = require('./bds/signaling')
+const os = require('os')
+
+const TRANSFER_WINDOW_MS = 60000
+
+function lanAddress() {
+    const lan = Object.values(os.networkInterfaces()).flat()
+        .filter(i => i && i.family === 'IPv4' && !i.internal)
+        .map(i => i.address)
+    return lan.find(a => a.startsWith('192.168.')) || lan[0]
+}
+
+async function resolveServer(host, port) {
+    for (const scheme of ['http', 'https']) {
+        try {
+            await new BDSSignaling({ baseUrl: `${scheme}://${host}:${port}`, timeout: 8000 }).connect()
+            return { transport: 'NETHERNET_BDS', host, port, scheme }
+        } catch (e) {
+        }
+    }
+    return { transport: 'NETHERNET_BDS', host, port, scheme: 'http' }
+}
 
 class RelayPlayer extends Player {
     constructor(server, conn) {
@@ -93,6 +115,8 @@ class RelayPlayer extends Player {
                     break
             }
 
+            if (name === 'transfer' && this.server.followTransfer(this, params)) des.modified = true
+
             des.modified ? this.write(name, params) : this.sendBuffer(packet);
         }
     }
@@ -142,18 +166,53 @@ class Relay extends Server {
         this.RelayPlayer = options.relayPlayer || RelayPlayer
         this.forceSingle = options.forceSingle
         this.upstreams = new Map()
+        this.transfers = new Map()
         this.enableChunkCaching = options.enableChunkCaching
     }
 
+    ownAddress(player) {
+        const used = /^([^:]*\.[^:]*):(\d+)$/.exec(String(player.skinData?.ServerAddress ?? ''))
+        if (used && Number(used[2]) > 0) return { host: used[1], port: Number(used[2]) }
+
+        const ports = this.transport?.nethernet?.httpPorts ?? []
+        const host = lanAddress()
+        const port = ports.includes(19132) ? 19132 : ports[0]
+        return host && port ? { host, port } : null
+    }
+
+    followTransfer(player, params) {
+        if (this.options.followTransfers === false || !params.server_address) return false
+
+        const id = player.userData?.XUID || player.userData?.xid
+        const own = this.ownAddress(player)
+        if (!id || !own) return false
+
+        const host = String(params.server_address)
+        const port = params.port
+        if (!(host === own.host && port === own.port)) {
+            this.transfers.set(id, { host, port, expires: Date.now() + TRANSFER_WINDOW_MS })
+        }
+
+        player.transferring = true
+        params.server_address = own.host
+        params.port = own.port
+        return true
+    }
+
     async openUpstreamConnection(ds, clientAddr) {
-        const destination = this.options.destination
+        let destination = this.options.destination
+
+        const id = ds.userData?.XUID || ds.userData?.xid
+        const transfer = this.transfers.get(id)
+        this.transfers.delete(id)
+        if (transfer && transfer.expires > Date.now()) destination = await resolveServer(transfer.host, transfer.port)
         const extra = (await destination.prepare?.(ds)) ?? {}
         const transports = destination.transports?.length ? destination.transports : [destination.transport]
         let failure
         for (const transport of transports) {
             if (ds.status === 0 /* Disconnected */) return
             try {
-                await this.attemptUpstream(ds, clientAddr, transport, extra, transports.length > 1)
+                await this.attemptUpstream(ds, clientAddr, transport, extra, destination)
                 return
             } catch (err) {
                 failure = err
@@ -161,8 +220,7 @@ class Relay extends Server {
         }
         throw failure
     }
-    attemptUpstream(ds, clientAddr, transport, extra, hasFallback) {
-        const destination = this.options.destination
+    attemptUpstream(ds, clientAddr, transport, extra, destination) {
         const options = {
             authTitle: this.options.authTitle,
             flow: this.options.flow,
@@ -206,7 +264,7 @@ class Relay extends Server {
                 reject(err instanceof Error ? err : new Error(String(err)))
                 return true
             }
-            const timer = hasFallback ? setTimeout(() => fail(new Error('timed out waiting for the host')), 20000) : null
+            const timer = setTimeout(() => fail(new Error('timed out waiting for the host')), 25000)
             try {
 
                 await client.init()
@@ -247,7 +305,7 @@ class Relay extends Server {
             client.on('error', (err) => {
                 if (fail(err)) return
 
-                ds.disconnect('Server error: ' + (err?.message ?? err))
+                if (!ds.transferring) ds.disconnect('Server error: ' + (err?.message ?? err))
 
                 this.upstreams.delete(clientAddr)
             })
@@ -255,7 +313,7 @@ class Relay extends Server {
             client.on('close', (reason) => {
                 if (fail(new Error(reason ? String(reason) : 'closed before the login finished'))) return
 
-                ds.disconnect(reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection')
+                if (!ds.transferring) ds.disconnect(reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection')
 
                 this.upstreams.delete(clientAddr)
             })

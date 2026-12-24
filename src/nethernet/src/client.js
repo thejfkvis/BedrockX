@@ -10,6 +10,22 @@ const { RTCPeerConnection, RTCIceCandidate } = require('@roamhq/wrtc')
 const PORT = 7551
 const BROADCAST_ADDRESS = '255.255.255.255'
 
+const toIceServers = (credentials) => {
+  if (!Array.isArray(credentials)) return []
+  const servers = []
+  for (const item of credentials) {
+    if (!item) continue
+    const urls = Array.isArray(item.urls) ? item.urls : (typeof item.urls === 'string' ? [item.urls] : [])
+    if (!urls.length) continue
+    const server = { urls }
+    if (item.username) server.username = item.username
+    const credential = item.credential ?? item.password
+    if (credential) server.credential = credential
+    servers.push(server)
+  }
+  return servers
+}
+
 class Client extends EventEmitter {
   constructor(networkId, broadcastAddress = BROADCAST_ADDRESS, token, ecdhKeyPair, opts = {}) {
     super()
@@ -98,7 +114,7 @@ class Client extends EventEmitter {
   }
 
   async createOffer() {
-    this.rtcConnection = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', ...(this.gatherAll ? { rtcpMuxPolicy: 'require' } : {}) })
+    this.rtcConnection = new RTCPeerConnection({ iceServers: toIceServers(this.credentials), bundlePolicy: 'max-bundle', ...(this.gatherAll ? { rtcpMuxPolicy: 'require' } : {}) })
     this.connection = new Connection(this, this.connectionId, this.rtcConnection)
 
     const reliable = this.rtcConnection.createDataChannel('ReliableDataChannel', { ordered: true })
@@ -184,7 +200,10 @@ class Client extends EventEmitter {
     let sdp = base
     if (fingerprint && this.token && this.ecdhKeyPair) {
       const assertion = await this.createAssertion(fingerprint, this.token)
-      sdp = base.replace(/^(a=fingerprint:[^\r\n]*)(\r?\n)/m, (_, line, eol) => `${line}${eol}a=identity:${assertion}${eol}`)
+      const lines = base.split(/\r?\n/).filter(l => l && !/^a=candidate:\S+ \d+ tcp /i.test(l))
+      const media = lines.findIndex(l => l.startsWith('m='))
+      lines.splice(media, 0, `a=fingerprint:sha-256 ${fingerprint}`, `a=identity:${assertion}`)
+      sdp = lines.filter((l, i) => i <= media + 1 || !l.startsWith('a=fingerprint:')).join('\r\n') + '\r\n'
     }
 
     this.signalHandler(new SignalStructure(SignalType.ConnectRequest, this.connectionId, sdp, this.networkId, this.serverNetworkId))
@@ -239,6 +258,9 @@ class Client extends EventEmitter {
         if (signal.networkId === this.serverNetworkId) signal.networkId = this.networkId
 
         this.handleCandidate(signal)
+        break
+      case SignalType.ConnectError:
+        this.emit('disconnect', this.connectionId, `host refused the connection (CONNECTERROR ${signal.data})`)
         break
     }
   }

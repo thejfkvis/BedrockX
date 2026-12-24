@@ -1,5 +1,12 @@
 const { Authflow } = require('prismarine-auth')
 
+const safeJson = async res => {
+  const text = await res.text()
+  try { return JSON.parse(text) } catch (e) {
+    throw new Error(`HTTP ${res.status} ${res.statusText ?? ''}: expected JSON, got ${text.trimStart().slice(0, 60).replace(/\s+/g, ' ')}`)
+  }
+}
+
 async function authenticate(client, options) {
   try {
     options.authflow ??= new Authflow(options.username, options.profilesFolder, options, options.onMsaCode)
@@ -21,7 +28,7 @@ async function authenticate(client, options) {
       body
     })
 
-    const result = await response.json()
+    const result = await safeJson(response)
 
     if (result.code === "PlayerBanned") {
       throw new Error(JSON.stringify({

@@ -63,6 +63,7 @@ class Client extends Connection {
                     this.nethernet.signalling.on('signal', signal => this.connection.nethernet.handleSignal(signal))
                 } catch (e) {
                     console.error("Failed to initialize Nethernet connection:", e)
+                    throw e
                 }
                 break;
             case "NETHERNET_BDS":

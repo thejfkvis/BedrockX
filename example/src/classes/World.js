@@ -108,7 +108,10 @@ function parseWorld(handle, session) {
     const sessionRef = handle?.sessionRef ?? session?.sessionRef ?? null
     const transportLayer = num(properties.TransportLayer ?? properties.transportLayer)
 
-    const networkId = text(properties.NetherNetId ?? properties.netherNetId ?? properties.NetherNetID) ?? findNetworkId(properties) ?? findNetworkId(session) ?? findNetworkId(handle)
+    const connections = Array.isArray(properties.SupportedConnections) ? properties.SupportedConnections : []
+    const connection = connections.find((c) => c && (c.NetherNetId !== undefined || c.WebRTCNetworkId !== undefined || c.PmsgId)) ?? {}
+
+    const networkId = text(properties.NetherNetId ?? properties.netherNetId ?? properties.NetherNetID) ?? text(connection.NetherNetId ?? connection.WebRTCNetworkId) ?? findNetworkId(properties) ?? findNetworkId(session) ?? findNetworkId(handle)
 
     return {
         ownerXuid: text(properties.ownerId ?? handle?.ownerXuid ?? handle?.owners?.[0]),
@@ -122,6 +125,7 @@ function parseWorld(handle, session) {
         joinability: text(properties.Joinability ?? properties.joinability),
         transportLayer,
         networkId,
+        pmsgId: text(connection.PmsgId ?? properties.PmsgId),
         address: findAddress(properties),
         playFabId: findPlayFabId(properties) ?? findPlayFabId(session) ?? findPlayFabId(handle),
         playerGuids: findPlayerGuids(properties, session?.members, session?.properties, handle?.customProperties),
@@ -439,16 +443,34 @@ function destinationFor(api, world) {
     const forced = process.env.WORLD_SIGNALING
     let session
 
-    return {
+    const destination = {
         transport: transports[0],
         transports: forced ? [forced] : transports,
         networkId: world.networkId,
         remoteIds,
 
+        apply(info) {
+            const guids = (info.playerGuids ?? []).map(String).filter((id) => GUIDS.test(id))
+            this.networkId = info.networkId
+            this.remoteIds = info.pmsgId ? [info.pmsgId] : (guids.length ? guids : remoteIds)
+            const next = info.pmsgId ? ['NETHERNET_JSONRPC'] : ['NETHERNET']
+            this.transports = forced ? [forced] : next
+            this.transport = this.transports[0]
+        },
+
         async prepare() {
             if (!session) {
                 try {
                     session = await api.joinSession(world)
+                    if (world.sessionRef) {
+                      const fresh = parseWorld({ sessionRef: world.sessionRef, ownerXuid: world.ownerXuid }, await api.getSession(world.sessionRef))
+                      if (fresh.networkId) world.networkId = fresh.networkId
+                      world.pmsgId = fresh.pmsgId
+                      world.playerGuids = fresh.playerGuids
+                      if (fresh.version) world.version = fresh.version
+                      if (fresh.protocol) world.protocol = fresh.protocol
+                      this.apply(world)
+                    }
                 } catch (err) {}
             }
 
@@ -463,6 +485,10 @@ function destinationFor(api, world) {
             session = undefined
         }
     }
+
+    destination.apply(world)
+
+    return destination
 }
 
 module.exports = { WorldAPI, parseWorld, destinationFor }

@@ -1,6 +1,7 @@
 const { Authflow, Titles } = require("prismarine-auth");
 const { Relay } = require("../../../index");
 const { getDestination } = require("../common/util");
+const version = require("../../../src/protocol/version.json");
 
 async function createRelay(destination) {
     const destinationData = await getDestination(destination);
@@ -22,14 +23,14 @@ async function createRelay(destination) {
         authTitle: Titles.MinecraftIOS,
         deviceType: "iOS",
         flow: "sisu",
-        version: destinationData.version ?? "1.26.70",
+        protocolVersion: destinationData.protocolVersion ?? version.protocolVersion,
+        version: destinationData.version ?? version.gameVersion,
         authflow,
         motd: {
             motd: "BedrockX",
             levelName: "BedrockX",
         },
         omitParseErrors: false,
-        protocolVersion: destinationData.protocolVersion ?? 2259,
         compressionAlgorithm: "deflate",
         compressionLevel: 7,
         compressionThreshold: 512,

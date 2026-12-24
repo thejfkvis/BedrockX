@@ -3,19 +3,20 @@ const { createDeserializer, createSerializer } = require('./transforms/serialize
 const { Player } = require('./serverPlayer')
 const { NethernetServerAdvertisement } = require('./server/advertisement')
 const { NethernetServer } = require('./nethernet')
+const version = require("./protocol/version.json")
 
 class Server extends EventEmitter {
   constructor(options) {
     super()
 
-    this.options = { version: '1.26.70', ...options }
+    this.options = { protocolVersion: version.protocolVersion, version: version.gameVersion, ...options }
 
     this.transportServer = NethernetServer
     this.advertisement = new NethernetServerAdvertisement({
       motd: this.options.motd ?? 'BedrockX Relay',
       levelName: this.options.levelName ?? 'BedrockX Relay',
       playersMax: this.options.maxPlayers ?? 3,
-      protocol: this.options.protocolVersion ?? 2259,
+      protocol: this.options.protocolVersion ?? version.protocolVersion,
       gameVersion: this.options.version
     })
     

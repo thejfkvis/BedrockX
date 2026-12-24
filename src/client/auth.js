@@ -4,7 +4,10 @@ async function authenticate(client, options) {
   try {
     options.authflow ??= new Authflow(options.username, options.profilesFolder, options, options.onMsaCode)
 
-    const MCTOKEN = (await options.authflow.getMinecraftBedrockServicesToken({ version: client.options.version })).mcToken
+    const MCTOKEN = (await options.authflow.getMinecraftBedrockServicesToken({
+        version: client.options.version,
+        verison: client.options.version
+    })).mcToken
     const body = JSON.stringify({ publicKey: client.clientX509 })
 
     const response = await fetch("https://authorization.franchise.minecraft-services.net/api/v1.0/multiplayer/session/start", {

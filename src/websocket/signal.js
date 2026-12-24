@@ -89,7 +89,7 @@ class NethernetSignal extends EventEmitter {
     }
 
     async init() {
-        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version })
+        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version, verison: this.version })
         const address = `wss://signal.franchise.minecraft-services.net/ws/v1.0/signaling/${this.networkId}`
 
         const ws = new WebSocket(address, { headers: { Authorization: xbl.mcToken, "session-id": this.networkId, "request-id": v4() } })

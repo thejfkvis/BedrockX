@@ -41,6 +41,26 @@ async function latestBranch() {
   throw new Error("No Stable Branch found")
 }
 
+async function fetchVersion() {
+  const branch = await latestBranch();
+
+  const response = await fetch(`https://raw.githubusercontent.com/${repo}/${branch}/README.md`)
+
+  if (!response.ok) throw new Error(response.status);
+
+  const readme = await response.text();
+
+  const gameVersion = /^\s*-\s*\*\*Minecraft Version:\*\*\s*([\d.]+)\s*\(stable\)/mi.exec(readme)
+  const protocolVersion = /^\s*-\s*\*\*Network Version:\*\*\s*(\d+)/mi.exec(readme)
+  
+  if (!gameVersion || !protocolVersion) throw new Error("Version cant be found from Readme")
+
+  return {
+    gameVersion: gameVersion[1].split(".").slice(0, 3).join("."),
+    protocolVersion: Number(protocolVersion[1])
+  }
+}
+
 function untar(buffer, outputDir) {
   let offset = 0;
 
@@ -117,4 +137,4 @@ async function fetchProto() {
   }
 }
 
-module.exports = { fetchProto }
+module.exports = { fetchProto, fetchVersion }

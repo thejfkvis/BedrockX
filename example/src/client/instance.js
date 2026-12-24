@@ -1,6 +1,7 @@
 const { createClient } = require("../../../index");
 const { Authflow, Titles } = require("prismarine-auth");
 const { getDestination } = require("../common/util");
+const version = require("../../../src/protocol/version.json");
 
 async function createInstance(destination) {
     const destinationData = await getDestination(destination);
@@ -13,8 +14,8 @@ async function createInstance(destination) {
         authTitle: Titles.MinecraftIOS,
         deviceType: "iOS",
         flow: "sisu",
-        protocolVersion: destinationData.protocolVersion ?? 2259,
-        version: destinationData.version ?? "1.26.70",
+        protocolVersion: destinationData.protocolVersion ?? version.protocolVersion,
+        version: destinationData.version ?? version.gameVersion,
         authflow: new Authflow(undefined, "./auth", {
             flow: "sisu",
             authTitle: Titles.MinecraftIOS,

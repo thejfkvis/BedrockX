@@ -4,11 +4,12 @@ import type { Client as ClientType, Events } from './types/client'
 import type { Relay as RelayType } from './types/relay'
 import type { ServerBoundPacketName } from './types/packet_names'
 import type { PacketOf } from './types/packets'
+import versionConfig = require("./src/protocol/version.json")
 
-export type Version = '1.26.70'
+export type Version = typeof versionConfig.gameVersion
 
 export interface Options {
-    // The version of Minecraft Bedrock Edition (Current is v1.26.70, and you must always stay up to date!)
+    // The version of Minecraft Bedrock Edition. Defaults are maintained in src/protocol/version.json.
     version: Version,
     // IP address of the server to connect to
     host: string,

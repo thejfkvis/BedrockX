@@ -83,7 +83,7 @@ class NethernetJSONRPC extends EventEmitter {
     }
 
     async init() {
-        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version })
+        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version, verison: this.version })
 
         const address = `https://signal.franchise.minecraft-services.net/ws/v1.0/messaging/connect`;
 

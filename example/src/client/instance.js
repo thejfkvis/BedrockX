@@ -52,11 +52,11 @@ async function createInstance(destination) {
                 break;
             case "PlayerSpawn":
                 instance.write("ServerboundLoadingScreen", {
-                    LoadingScreenPacketType: 1,
+                    LoadingScreenPacketType: 1
                 });
 
                 instance.write("ServerboundLoadingScreen", {
-                    LoadingScreenPacketType: 2,
+                    LoadingScreenPacketType: 2
                 });
                 break;
         }

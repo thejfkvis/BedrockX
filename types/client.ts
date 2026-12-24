@@ -6,11 +6,12 @@ type Events = { [K in PacketName]: PacketOf<K> }& {
   error: unknown;
   close: undefined;
 }
+
 export type Client = {
-  on<E extends keyof Events>(event: E, listener: (data: Events[E])=> void): void
+  on<E extends keyof Events>(event: E, listener: (data: { TargetId: Number, Params: Events[E] })=> void): void
   emit<E extends keyof Events>(event: E, data: Events[E]): void;
-  write<N extends PacketName>(name: N, params: PacketOf<N>): void;
-  write<N extends PacketName>(name: N, params: PacketOf<N>): void;
+  write<N extends PacketName>(name: N, params: PacketOf<N>, targetId: Number, senderId: Number): void;
+  write<N extends PacketName>(name: N, params: PacketOf<N>, targetId: Number, senderId: Number): void;
   disconnect(): void;
 }
 

@@ -166,18 +166,21 @@ class Client extends Connection {
 
         if (this.options.nonce) payload.Nonce = this.options.nonce
 
-        const PlayFabId = this.tokenData.mid.toLowerCase() || "";
+        this.PlayFabId = this.tokenData.mid || "";
 
-        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-5`));
-        payload.SkinId = `persona-${PlayFabId || ""}-5`;
+        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${this.PlayFabId.toLowerCase()}-5`));
+        payload.SkinId = `persona-${this.PlayFabId.toLowerCase() || ""}-5`;
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
         payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
+        payload.PrimaryPlayFabId = this.PlayFabId;
+
+        this.ClientJWT = JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
 
         this.write("Login", {
             ClientNetworkVersion: this.options.protocolVersion,
             ConnectionRequest: {
                 Identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
-                Client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
+                Client: this.ClientJWT
             }
         })
     }
@@ -199,27 +202,20 @@ class Client extends Connection {
     }
 
     readPacket(packet) {
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+
         try {
-            var des = this.deserializer.parsePacketBuffer(packet) // eslint-disable-line
+            var data = this.parseBuffer(packet);
+            var des = this.deserializer.parsePacketBuffer(data.Buffer) // eslint-disable-line
         } catch (e) {
             this.emit('error', e)
             return
         }
 
-        const eventParams = des.data.params;
-        let disconnectParams;
+        this.emit(des.data.name, { TargetId: data.TargetId, Params: des.data.params })
 
-        if (des.data.name === "Disconnect") {
-            const message = eventParams.Messages?.value
-            disconnectParams = {
-                Reason: eventParams.Reason,
-                HideDisconnectReason: Boolean(eventParams.HideDisconnectReason ?? false),
-                Message: message?.Message ?? "",
-                FilteredMessage: message?.FilteredMessage ??  "",
-            }
-        }
+        if (data.TargetId !== 0) return;
 
-        // Abstract some boilerplate before sending to listeners
         switch (des.data.name) {
             case "NetworkSettings":
                 const algorithm = des.data.params.CompressionAlgorithm;
@@ -236,7 +232,6 @@ class Client extends Connection {
                 this.status = ClientStatus.Initializing
                 break
             case "Disconnect": // Client kicked
-                this.emit("Kick", disconnectParams);
                 this.close()
                 break
             case "PlayStatus":
@@ -245,8 +240,6 @@ class Client extends Connection {
             default:
                 break
         }
-
-        this.emit(des.data.name, eventParams)
     }
 }
 

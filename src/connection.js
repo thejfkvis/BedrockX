@@ -32,11 +32,70 @@ class Connection extends EventEmitter {
     this.encrypt = cipher.createEncryptor(this, iv)
   }
 
-  write(name, params) {
+  createPacketId(packetId, targetId = 0, senderId = 0) {
+    return (packetId & 1023) | ((targetId & 3) << 10) | ((senderId & 3) << 12);
+  }
+
+  parsePacketId(packetId) {
+    return {
+      PacketId: packetId & 1023,
+      TargetId: (packetId >> 10) & 3,
+      SenderId: (packetId >> 12) & 3
+    }
+  }
+
+  parseBuffer(buffer) {
+    const { value, bytesRead } = this.readVarInt(buffer);
+    const { PacketId, TargetId, SenderId } = this.parsePacketId(value);
+
+    return {
+      PacketId,
+      TargetId,
+      SenderId,
+      Buffer: Buffer.concat([this.encodeVarInt(PacketId), buffer.subarray(bytesRead)])
+    }
+  }
+
+  readVarInt(buffer) {
+    let value = 0, shift = 0, bytesRead = 0;
+
+    while (true) {
+      const byte = buffer[bytesRead++];
+      value |= (byte & 0x7f) << shift;
+      if (!(byte & 0x80)) return { value, bytesRead };
+      shift += 7;
+    }
+  }
+
+  encodeVarInt(value) {
+    const parts = [];
+
+    while (value >= 0x80) {
+      parts.push((value & 0x7f) | 0x80);
+      value >>>= 7;
+    }
+
+    parts.push(value);
+
+    return Buffer.from(parts);
+  }
+
+  prepareBuffer(name, params, targetId = 0, senderId = 0) {
+    const buffer = this.serializer.createPacketBuffer({ name, params });
+    const { value: packetId, bytesRead } = this.readVarInt(buffer);
+
+    const id = this.createPacketId(packetId, targetId, senderId)
+    const header = this.encodeVarInt(id);
+    const payload = buffer.subarray(bytesRead);
+
+    return Buffer.concat([header, payload])
+  }
+
+  write(name, params, targetId, senderId) {
     if (!this.batch?.addEncodedPacket) return
 
     try {
-      this.batch.addEncodedPacket(this.serializer.createPacketBuffer({ name, params }))
+      this.batch.addEncodedPacket(this.prepareBuffer(name, params, targetId, senderId))
     } catch (error) {
       console.error(error)
     }

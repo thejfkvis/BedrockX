@@ -34,7 +34,7 @@ async function createRelay(destination) {
         compressionLevel: 7,
         compressionThreshold: 512,
         transport: "NETHERNET",
-        destination: destinationData,
+        destination: destinationData
     });
 
     relay.on("connect", (player) => {

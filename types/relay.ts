@@ -1,9 +1,9 @@
-import type { ServerBoundPacketName } from "./packet_names";
+import type { PacketName } from "./packet_names";
 import type { AnyPacket, PacketOf } from "./packets";
 
 type Listener<T> = (data: T, info?: PacketEventInfo) => void;
 type EventEmitter<E> = {
-  on<K extends keyof E>(event: K, listener: (data: E[K]) => void): void;
+  on<K extends keyof E>(event: K, listener: (data: { TargetId: Number, Params: E[K] }) => void): void;
   emit<K extends keyof E>(event: K, data: E[K]): void;
 };
 
@@ -19,7 +19,7 @@ export type PlayerEvents = {
 };
 
 type WritePacket = {
-  write<N extends ServerBoundPacketName>(name: N | `serverbound_${N}`, params: PacketOf<N>): void;
+  write<N extends PacketName>(name: N, params: PacketOf<N>, targetId: Number, senderId: Number): void;
 };
 
 export type RelayPlayer = EventEmitter<PlayerEvents> & WritePacket & {

@@ -5,7 +5,9 @@
   "main": "index.js",
   "types": "index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build-protocol": "node tools/protocol/indx",
+    "build-typings": "node tools/typings/indx"
   },
   "keywords": [],
   "author": "thejfkvis",

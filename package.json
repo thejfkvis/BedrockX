@@ -7,7 +7,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build-protocol": "node tools/protocol/indx",
-    "build-typings": "node tools/typings/indx"
+    "build-typings": "node tools/typings/indx",
+    "build": "node tools/protocol/indx && node tools/typings/indx"
   },
   "keywords": [],
   "author": "thejfkvis",

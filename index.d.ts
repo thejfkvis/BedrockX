@@ -2,7 +2,7 @@ import EventEmitter from 'events'
 import { Authflow, ServerDeviceCodeResponse } from 'prismarine-auth'
 import type { Client as ClientType, Events } from './types/client'
 import type { Relay as RelayType } from './types/relay'
-import type { ServerBoundPacketName } from './types/packet_names'
+import type { PacketName } from './types/packet_names'
 import type { PacketOf } from './types/packets'
 import versionConfig = require("./src/protocol/version.json")
 
@@ -42,8 +42,8 @@ export interface ClientOptions extends Options {
 
 export class Connection extends EventEmitter {
     // send a packet to the server
-    write<N extends ServerBoundPacketName>(name: N, params: PacketOf<N>): void
-    write<N extends ServerBoundPacketName>(name: `serverbound_${N}`, params: PacketOf<N>): void
+    write<N extends PacketName>(name: N, params: PacketOf<N>): void
+    write<N extends PacketName>(name: `serverbound_${N}`, params: PacketOf<N>): void
     // sends a buffer to the server
     sendBuffer(buffer: Buffer): void
 }

@@ -176,6 +176,7 @@ class NethernetJSONRPC extends EventEmitter {
                 username: server.Username,
                 credential: server.Password
             }))
+
             this.emit("credentials", this.credentials)
             return
         }
@@ -192,12 +193,14 @@ class NethernetJSONRPC extends EventEmitter {
                     this.sendDeliveryNotification(param.From, param.Id)
 
                     let signalMessage = param.Message
+                    let netherNetId
                     try {
                         const parsed = JSON.parse(param.Message)
 
                         switch (parsed.method) {
                             case "Signaling_WebRtc_v1_0":
                                 if (parsed.params?.message) signalMessage = parsed.params.message
+                                netherNetId = parsed.params?.netherNetId
                                 break
                             case "Signaling_DeliveryNotification_V1_0":
                                 continue
@@ -206,11 +209,11 @@ class NethernetJSONRPC extends EventEmitter {
                         console.error(e)
                     }
 
-                    if (signalMessage.includes("could not be delivered")) continue
+                    if (String(signalMessage).includes("could not be delivered")) continue
 
                     let signal = SignalStructure.fromString(signalMessage)
                     signal.connectionId = BigInt(signal.connectionId)
-                    signal.networkId = this.networkId
+                    signal.networkId = netherNetId ?? this.networkId
                     signal.serverNetworkId = param.From ?? this.serverNetworkId
 
                     this.emit("signal", signal)

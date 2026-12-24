@@ -42,11 +42,11 @@ async function createRelay(destination) {
         console.log("Player connected");
 
         player.on("clientbound", ({ Name, Params, TargetId }) => {
-            //console.log(Name, Params, TargetId, "clientbound");
+            // console.log(Name, Params, TargetId, "clientbound");
         });
 
         player.on("serverbound", ({ Name, Params, SenderId }) => {
-            //console.log(Name, Params, SenderId, "serverbound");
+            // console.log(Name, Params, SenderId, "serverbound");
         });
 
         player.on("error", (error) => {

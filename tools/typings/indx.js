@@ -27,12 +27,26 @@ function main() {
   normalize(protocol, registry)
 
   const typeDecls = [];
+  const shapes = new Map();
+  
   for (const name of registry.names()) {
+    if (name === "mcpe_packet") continue;
+
     const node = registry.getIR(name)
     if (!node) continue;
-    typeDecls.push("export type " + registry.identFor(name) + " = " + emitType(node, registry) + ";")
+
+    const ident = registry.identFor(name);
+    const rhs = emitType(node, registry);
+    const first = shapes.get(rhs);
+
+    if (first && rhs.length > first.length) {
+      typeDecls.push("export type " + ident + " = " + first + ";")
+    } else {
+      if (!first) shapes.set(rhs, ident)
+      typeDecls.push("export type " + ident + " = " + rhs + ";")
+    }
   }
-  
+
   const missing = checkRefs(protocol, registry)
   if (missing.size > 0) {
     console.warn("Warning: Unreolved named types: ", [...missing].join(", "))
@@ -42,10 +56,10 @@ function main() {
   const packetDecls = emitPackets(protocol.packets, registry)
   const header = [banner, "export type UUID = string", "export interface NBT { [k: string]: unknown }", "export interface MapInfo { [k: string]: unknown }"].join("\n")
 
-  const text = [ header, typeDecls.join("\n"), packetDecls ].filter(Boolean).join("\n\n") + "\n";
+  const text = [header, typeDecls.join("\n"), packetDecls].filter(Boolean).join("\n\n") + "\n";
   try {
     fs.mkdirSync(output.substring(0, output.lastIndexOf("/")), { recursive: true });
-    fs.writeFileSync(output, text,"utf8");
+    fs.writeFileSync(output, text, "utf8");
   } catch(er) {
     console.error(`Fs Write error`, er)
   }

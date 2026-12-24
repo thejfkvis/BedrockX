@@ -1,3 +1,6 @@
+const { prune } = require("./prune")
+const { unwrap } = require("./simplify")
+
 const primitiveMap = {
   bool: "bool",
   int8: "i8", uint8: "u8",
@@ -203,9 +206,10 @@ function getType(type, ctx, taken = new Set()) {
     }
     case "undefined":
       return "void"
+    default:
+      console.warn("Unsupported type value:", type)
+      return "void"
   }
-
-  return normName(type)
 }
 
 function applyRepeat(resolved, field, ctx, taken) {
@@ -275,6 +279,7 @@ function convertField(field, ctx, taken) {
 
   if (field.enum) {
     const enumName = normName(field.enum)
+    
     const definition = ctx.enumDefinitions[enumName]
     if (!definition?.values) throw new Error(`Enum definition not found for ${field.enum}`)
 
@@ -303,6 +308,10 @@ function convertFields(fields, ctx) {
 }
 
 function convert(docs) {
+  const sourceTypes = docs.types || {}
+  const sourceEnums = docs.enums || {}
+  const sourcePackets = docs.packets || {}
+
   const typeMap = {}
   const typeNormMap = {}
   const enumMap = {}
@@ -310,19 +319,20 @@ function convert(docs) {
   const enumDefinitions = {}
   const mapPackets = {}
 
-  const packetKeys = new Set(Object.keys(docs.packets).map(name => packetName(name)))
+  const packetKeys = new Set(Object.keys(sourcePackets).map(name => packetName(name)))
   const usedTypeNames = new Set([
-    "string", "ByteArray",
+    "string", 
+    "ByteArray",
     ...Object.keys(extraTypes),
     ...nativeTypes,
     ...packetKeys
   ])
 
-  for (const name of Object.keys(docs.types)) {
+  for (const name of Object.keys(sourceTypes)) {
     const norm = normName(name)
     let key = norm
 
-    if (packetKeys.has(key)) {
+    if (packetKeys.has(key) || usedTypeNames.has(key)) {
       const base = `${key}Data`
       key = base
       let suffix = 2
@@ -334,14 +344,14 @@ function convert(docs) {
     typeNormMap[norm] = key
   }
 
-  for (const name of Object.keys(docs.enums)) {
+  for (const name of Object.keys(sourceEnums)) {
     const norm = normName(name)
     enumMap[name] = norm
     enumNormMap[norm] = norm
-    enumDefinitions[norm] = docs.enums[name]
+    enumDefinitions[norm] = sourceEnums[name]
   }
 
-  for (const [name, definition] of Object.entries(docs.packets)) {
+  for (const [name, definition] of Object.entries(sourcePackets)) {
     mapPackets[name] = definition
     mapPackets[normName(name)] = definition
   }
@@ -356,16 +366,16 @@ function convert(docs) {
 
   const ctx = {
     typeMap, typeNormMap, enumMap, enumNormMap, enumDefinitions, mapPackets,
-    typeDocs: docs.types,
+    typeDocs: sourceTypes,
     hintName: undefined,
     types,
     enumTypeCache: {},
     usedTypeNames
   }
 
-  for (const name of Object.keys(docs.types)) {
+  for (const name of Object.keys(sourceTypes)) {
     const key = typeMap[name]
-    const definition = docs.types[name]
+    const definition = sourceTypes[name]
     ctx.hintName = key
 
     if (typeOverrides[key]) {
@@ -395,11 +405,13 @@ function convert(docs) {
   const mappings = {}
   const switchField = {}
 
-  for (const [name, definition] of Object.entries(docs.packets)) {
+  for (const [name, definition] of Object.entries(sourcePackets)) {
     const packetType = packetName(name)
     ctx.hintName = undefined
+
     types[packetType] = ["container", convertFields(definition.fields || [], ctx)]
-    mappings[definition.id] = packetType
+    if (definition.id !== undefined) mappings[definition.id] = packetType
+
     switchField[packetType] = packetType
   }
 
@@ -409,7 +421,7 @@ function convert(docs) {
     { name: "params", type: ["switch", { compareTo: "name", fields: switchField }] }
   ]]
 
-  return { types }
+  return prune(unwrap({ types }))
 }
 
 module.exports = { convert }

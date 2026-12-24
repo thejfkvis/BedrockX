@@ -22,22 +22,29 @@ class Player extends Connection {
         this.batchHeader = this.server.batchHeader
         this.disableEncryption = this.server.disableEncryption
 
-        // Compression is server-wide
         this.compressionAlgorithm = this.server.compressionAlgorithm
         this.compressionLevel = this.server.compressionLevel
         this.compressionThreshold = this.server.compressionThreshold
         this.compressionHeader = this.server.compressionHeader
 
-        this._sentNetworkSettings = true // 1.19.30+
+        this._sentNetworkSettings = false
 
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: curve })
         this.publicKeyDER = this.ecdhKeyPair.publicKey.export(der)
         this.privateKeyPEM = this.ecdhKeyPair.privateKey.export(pem)
         this.clientX509 = this.publicKeyDER.toString('base64')
+
+        this.batch.updateCompressionSettings(this)
     }
 
     getUserData() {
         return this.userData
+    }
+
+    compressionAlgorithmName() {
+        if (this.server.compressionAlgorithm === 'none') return 'None'
+        if (this.server.compressionAlgorithm === 'snappy') return 'Snappy'
+        return 'ZLib'
     }
 
     sendNetworkSettings() {
@@ -45,7 +52,7 @@ class Player extends Connection {
 
         this.write("NetworkSettings", {
             CompressionThreshold: this.server.compressionThreshold,
-            CompressionAlgorithm: this.server.compressionAlgorithm,
+            CompressionAlgorithm: this.compressionAlgorithmName(),
             ClientThrottleEnabled: false,
             ClientThrottleThreshold: 0,
             ClientThrottleScalar: 0,
@@ -63,19 +70,18 @@ class Player extends Connection {
         this.emit('loggingIn', body)
 
         const clientVer = body.params.ClientNetworkVersion
-
         const tokens = body.params.ConnectionRequest
-        const decode = (data) => data.split('.').map(k => Buffer.from(k, 'base64'))
+        if (!tokens?.Client || !tokens?.Identity) throw new Error('Login packet is missing connection request data')
 
-        let [sh, skinData] = decode(String(tokens.Client))
-        const skinHeader = JSON.parse(String(sh))
-        skinData = JSON.parse(String(skinData))
+        const tokenParts = String(tokens.Client).split('.')
+        if (tokenParts.length !== 3) throw new Error('Login token is malformed')
 
-        const identity = JSON.parse(String(tokens.Identity));
-        let tokenData = {}
-        if (identity.Token) tokenData = JSON.parse(String(decode(String(identity.Token))[1]))
+        const [headerPart, payloadPart, signaturePart] = tokenParts
+        const skinHeader = JSON.parse(Buffer.from(headerPart, 'base64url').toString('utf8'))
+        const skinData = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'))
 
         if (!skinHeader?.x5u) throw new Error('Login token is missing x5u header, cannot derive shared secret')
+        if (skinHeader.alg && skinHeader.alg !== 'ES384') throw new Error('Unsupported login token algorithm')
 
         const publicKey = crypto.createPublicKey({
             key: Buffer.from(skinHeader.x5u, 'base64'),
@@ -83,44 +89,46 @@ class Player extends Connection {
             type: 'spki'
         })
 
-        const salt = crypto.randomBytes(16)
+        const verified = crypto.verify('sha384', Buffer.from(`${headerPart}.${payloadPart}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signaturePart, 'base64url'))
+        if (!verified) throw new Error('Login token signature is invalid')
 
-        this.secretKeyBytes = crypto.createHash('sha256').update(salt).update(crypto.diffieHellman({ privateKey: this.ecdhKeyPair.privateKey, publicKey })).digest()
+        const identity = JSON.parse(String(tokens.Identity))
+        let tokenData = {}
+        if (identity.Token) {
+            const identityParts = String(identity.Token).split('.')
+            if (identityParts.length < 2) throw new Error('Identity token is malformed')
+            tokenData = JSON.parse(Buffer.from(identityParts[1], 'base64url').toString('utf8'))
+        }
+
+        const salt = crypto.randomBytes(16)
+        const sharedSecret = crypto.diffieHellman({ privateKey: this.ecdhKeyPair.privateKey, publicKey })
+        this.secretKeyBytes = crypto.createHash('sha256').update(salt).update(sharedSecret).digest()
 
         const token = JWT.sign({ salt: salt.toString('base64') }, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
         const skipHandshake = this.disableEncryption && process.env.RELAY_SKIP_HANDSHAKE !== '0'
 
         if (!skipHandshake) {
             this.write("ServerToClientHandshake", { HandshakeWebToken: token })
-
-            const initial = this.secretKeyBytes.slice(0, 16)
-            this.startEncryption(initial)
+            this.startEncryption(this.secretKeyBytes.subarray(0, 16))
         }
 
         this.userData = tokenData
         this.skinData = skinData
         this.version = clientVer
 
-        this.emit('login', { user: this.userData }) // emit events for user
+        this.emit('login', { user: this.userData })
 
         if (skipHandshake) this.onHandshake()
     }
 
-    /**
-     * Disconnects a client before it has joined
-     * @param {string} playStatus
-     */
     sendDisconnectStatus(playStatus) {
         if (this.status === ClientStatus.Disconnected) return
-        const status = { login_success: 0, player_spawn: 3 }[playStatus] ?? playStatus;
-        this.write("PlayStatus", { Status: status })
+
+        this.write("PlayStatus", { Status: { LoginSuccess: 0, PlayerSpawn: 3 }[playStatus] ?? playStatus })
         this.close('kick')
     }
 
-    /**
-     * Disconnects a client
-     */
-    disconnect(Message = 'Server closed', hide = false) {
+    disconnect(Message = 'Server closed') {
         if (this.status === ClientStatus.Disconnected || this._disconnecting) return
 
         this._disconnecting = true
@@ -132,61 +140,70 @@ class Player extends Connection {
                 Message,
                 FilteredMessage: ''
             })
-        } catch (e) {}
+        } catch {}
 
-        setTimeout(() => {
+        this.disconnectTimer = setTimeout(() => {
+            this.disconnectTimer = null
             this.close('kick')
         }, 100)
     }
 
     close(reason) {
-        if (this.status !== ClientStatus.Disconnected) {
-            this.emit('close') // Emit close once
+        if (this.disconnectTimer) {
+            clearTimeout(this.disconnectTimer)
+            this.disconnectTimer = null
         }
-        this.connection?.close()
-        this.removeAllListeners()
+
+        if (this.status === ClientStatus.Disconnected) return
+
         this.status = ClientStatus.Disconnected
+        this.connection?.close()
+        this.emit('close', reason)
+        this.removeAllListeners()
     }
 
-    // After sending Server to Client Handshake, this handles the client's
-    // Client to Server handshake response. This indicates successful encryption
     onHandshake() {
-        // https://wiki.vg/Bedrock_Protocol#Play_Status
+        if (this.status !== ClientStatus.Authenticating) return
         this.write("PlayStatus", { Status: 0 })
         this.status = ClientStatus.Initializing
         this.emit('join')
     }
 
     readPacket(packet) {
-       if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return
 
+        let data, des
         try {
-            var data = this.parseBuffer(packet);
-            var des = this.server.deserializer.parsePacketBuffer(data.Buffer) // eslint-disable-line
+            data = this.parseBuffer(packet)
+            des = this.server.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
-            console.log(e)
+            this.reportError(e)
             this.disconnect('Server error')
             return
         }
 
-        switch (des.data.name) {
-            // This is the first packet on 1.19.30 & above
-            case "RequestNetworkSettings":
-                this.sendNetworkSettings()
-                this.compressionLevel = this.server.compressionLevel
-                return
-            // Below 1.19.30, this is the first packet.
-            case "Login":
-                this.onLogin(des)
-                if (!this._sentNetworkSettings) this.sendNetworkSettings()
-                return
-            case "ClientToServerHandshake":
-                this.onHandshake()
-                break
-            case "SetLocalPlayerAsInitialized":
-                this.status = ClientStatus.Initialized
-                this.emit('spawn')
-                break
+        try {
+            switch (des.data.name) {
+                case "RequestNetworkSettings":
+                    this.sendNetworkSettings()
+                    this.compressionLevel = this.server.compressionLevel
+                    return
+                case "Login":
+                    this.onLogin(des)
+                    if (!this._sentNetworkSettings) this.sendNetworkSettings()
+                    return
+                case "ClientToServerHandshake":
+                    this.onHandshake()
+                    break
+                case "SetLocalPlayerAsInitialized":
+                    this.status = ClientStatus.Initialized
+                    this.emit('spawn')
+                    break
+            }
+        } catch (e) {
+            this.reportError(e)
+            this.disconnect('Server error')
+            return
         }
 
         this.emit(des.data.name, { SenderId: data.SenderId, Params: des.data.params })

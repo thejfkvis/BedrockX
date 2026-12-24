@@ -51,34 +51,18 @@
     "MapInfo": "native",
     "stringEnum": "native",
     "ActorDataBoundingBoxComponent": [
-      "container",
-      [
-        {
-          "name": "ActorDataBoundingBox",
-          "type": [
-            "array",
-            {
-              "count": 3,
-              "type": "lf32"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "count": 3,
+        "type": "lf32"
+      }
     ],
     "ActorDataFlagComponent": [
-      "container",
-      [
-        {
-          "name": "ActorFlagBitsetData",
-          "type": [
-            "array",
-            {
-              "count": 17,
-              "type": "u8"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "count": 17,
+        "type": "u8"
+      }
     ],
     "ActorLinkTypeEnum": [
       "mapper",
@@ -96,11 +80,11 @@
       [
         {
           "name": "TargetA",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "TargetB",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Type",
@@ -120,8 +104,6 @@
         }
       ]
     ],
-    "ActorRuntimeID": "varint64",
-    "ActorUniqueID": "zigzag64",
     "AdventureSettings": [
       "container",
       [
@@ -148,16 +130,8 @@
       ]
     ],
     "AgentCapabilities": [
-      "container",
-      [
-        {
-          "name": "CanModifyBlocks",
-          "type": [
-            "option",
-            "bool"
-          ]
-        }
-      ]
+      "option",
+      "bool"
     ],
     "PersonaAnimatedTextureTypeEnum": [
       "mapper",
@@ -313,7 +287,7 @@
         },
         {
           "name": "AttributeLayerDimension",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "Attributes",
@@ -351,7 +325,7 @@
         },
         {
           "name": "AttributeLayerDimension",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "AttributesLayerSettings",
@@ -368,7 +342,7 @@
         },
         {
           "name": "AttributeLayerDimension",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "Attributes",
@@ -420,23 +394,14 @@
         },
         {
           "name": "SharedMetadata",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         },
         {
           "name": "ServerContent",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         },
         {
           "name": "PlaybackContent",
-          "type": "AudioSignedAudioContent"
-        }
-      ]
-    ],
-    "AudioSignedAudioContent": [
-      "container",
-      [
-        {
-          "name": "CompactJWT",
           "type": "string"
         }
       ]
@@ -881,19 +846,11 @@
       ]
     ],
     "BiomeConsolidatedFeaturesData": [
-      "container",
-      [
-        {
-          "name": "Features",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "BiomeConsolidatedFeatureData"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "BiomeConsolidatedFeatureData"
+      }
     ],
     "SharedTypesV12110RandomDistributionTypeEnum": [
       "mapper",
@@ -984,7 +941,13 @@
           "name": "SurfaceMaterialAdjustments",
           "type": [
             "option",
-            "BiomeSurfaceMaterialAdjustmentData"
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "BiomeElementData"
+              }
+            ]
           ]
         },
         {
@@ -1005,14 +968,26 @@
           "name": "LegacyWorldGenRules",
           "type": [
             "option",
-            "BiomeLegacyWorldGenRulesData"
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "BiomeConditionalTransformationData"
+              }
+            ]
           ]
         },
         {
           "name": "ReplacementBiomes",
           "type": [
             "option",
-            "BiomeReplacementsData"
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "BiomeReplacementData"
+              }
+            ]
           ]
         },
         {
@@ -1077,7 +1052,13 @@
           "name": "Tags",
           "type": [
             "option",
-            "BiomeTagsData"
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "lu16"
+              }
+            ]
           ]
         },
         {
@@ -1127,19 +1108,11 @@
       ]
     ],
     "BiomeLegacyWorldGenRulesData": [
-      "container",
-      [
-        {
-          "name": "LegacyPreHillsEdge",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "BiomeConditionalTransformationData"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "BiomeConditionalTransformationData"
+      }
     ],
     "BiomeMesaSurfaceData": [
       "container",
@@ -1356,19 +1329,11 @@
       ]
     ],
     "BiomeReplacementsData": [
-      "container",
-      [
-        {
-          "name": "BiomeReplacements",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "BiomeReplacementData"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "BiomeReplacementData"
+      }
     ],
     "SharedTypesV12110CoordinateEvaluationOrderEnum": [
       "mapper",
@@ -1428,19 +1393,11 @@
       ]
     ],
     "BiomeStringList": [
-      "container",
-      [
-        {
-          "name": "Strings",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "string"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "string"
+      }
     ],
     "BiomeSurfaceBuilderData": [
       "container",
@@ -1492,19 +1449,11 @@
       ]
     ],
     "BiomeSurfaceMaterialAdjustmentData": [
-      "container",
-      [
-        {
-          "name": "Adjustments",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "BiomeElementData"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "BiomeElementData"
+      }
     ],
     "BiomeSurfaceMaterialData": [
       "container",
@@ -1536,19 +1485,11 @@
       ]
     ],
     "BiomeTagsData": [
-      "container",
-      [
-        {
-          "name": "Tags",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "lu16"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "lu16"
+      }
     ],
     "BiomeWeightedData": [
       "container",
@@ -1636,23 +1577,6 @@
         }
       ]
     ],
-    "BookEditActionReplacePage": [
-      "container",
-      [
-        {
-          "name": "PageIndex",
-          "type": "zigzag32"
-        },
-        {
-          "name": "PageText",
-          "type": "string"
-        },
-        {
-          "name": "PhotoName",
-          "type": "string"
-        }
-      ]
-    ],
     "BookEditActionSwapPages": [
       "container",
       [
@@ -1672,15 +1596,6 @@
         {
           "name": "BoxBound",
           "type": "Vec3"
-        }
-      ]
-    ],
-    "ByteTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "u8"
         }
       ]
     ],
@@ -1761,7 +1676,7 @@
           "name": "AttachToEntity",
           "type": [
             "option",
-            "CameraInstructionOptionsAttachToEntityInstruction"
+            "li64"
           ]
         },
         {
@@ -1770,15 +1685,6 @@
             "option",
             "bool"
           ]
-        }
-      ]
-    ],
-    "CameraInstructionOptionsAttachToEntityInstruction": [
-      "container",
-      [
-        {
-          "name": "EntityActorID",
-          "type": "li64"
         }
       ]
     ],
@@ -1914,28 +1820,28 @@
           "name": "Pos",
           "type": [
             "option",
-            "CameraInstructionOptionsSetInstructionPosOption"
+            "Vec3"
           ]
         },
         {
           "name": "Rot",
           "type": [
             "option",
-            "CameraInstructionOptionsSetInstructionRotOption"
+            "Vec2"
           ]
         },
         {
           "name": "Facing",
           "type": [
             "option",
-            "CameraInstructionOptionsSetInstructionFacingOption"
+            "Vec3"
           ]
         },
         {
           "name": "ViewOffset",
           "type": [
             "option",
-            "CameraInstructionOptionsSetInstructionViewOffsetOption"
+            "Vec2"
           ]
         },
         {
@@ -1984,50 +1890,6 @@
         },
         {
           "name": "EntityOffsetZ",
-          "type": "lf32"
-        }
-      ]
-    ],
-    "CameraInstructionOptionsSetInstructionFacingOption": [
-      "container",
-      [
-        {
-          "name": "Pos",
-          "type": "Vec3"
-        }
-      ]
-    ],
-    "CameraInstructionOptionsSetInstructionPosOption": [
-      "container",
-      [
-        {
-          "name": "Pos",
-          "type": "Vec3"
-        }
-      ]
-    ],
-    "CameraInstructionOptionsSetInstructionRotOption": [
-      "container",
-      [
-        {
-          "name": "X",
-          "type": "lf32"
-        },
-        {
-          "name": "Y",
-          "type": "lf32"
-        }
-      ]
-    ],
-    "CameraInstructionOptionsSetInstructionViewOffsetOption": [
-      "container",
-      [
-        {
-          "name": "X",
-          "type": "lf32"
-        },
-        {
-          "name": "Y",
           "type": "lf32"
         }
       ]
@@ -2134,19 +1996,11 @@
       ]
     ],
     "CameraPresetsData": [
-      "container",
-      [
-        {
-          "name": "Presets",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "SharedTypesV12650CameraPreset"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "SharedTypesV12650CameraPreset"
+      }
     ],
     "CerealizerExperimentsAnonExperimentToggle": [
       "container",
@@ -2308,7 +2162,7 @@
         },
         {
           "name": "ScoreboardId",
-          "type": "ScoreboardId"
+          "type": "zigzag64"
         },
         {
           "name": "ObjectiveName",
@@ -2320,7 +2174,7 @@
         },
         {
           "name": "ActorId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -2333,7 +2187,7 @@
         },
         {
           "name": "ScoreboardId",
-          "type": "ScoreboardId"
+          "type": "zigzag64"
         },
         {
           "name": "ObjectiveName",
@@ -2358,7 +2212,7 @@
         },
         {
           "name": "ScoreboardId",
-          "type": "ScoreboardId"
+          "type": "zigzag64"
         },
         {
           "name": "ObjectiveName",
@@ -2370,7 +2224,7 @@
         },
         {
           "name": "PlayerUniqueId",
-          "type": "PlayerScoreboardId"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -2466,7 +2320,7 @@
         },
         {
           "name": "Color",
-          "type": "MceColor"
+          "type": "li32"
         },
         {
           "name": "Duration",
@@ -2500,7 +2354,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         }
       ]
     ],
@@ -2537,7 +2391,7 @@
         },
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "RequestId",
@@ -2656,15 +2510,6 @@
         }
       ]
     ],
-    "ContentIdentity": [
-      "container",
-      [
-        {
-          "name": "Identity",
-          "type": "string"
-        }
-      ]
-    ],
     "SharedTypesCreativeItemCategoryEnum": [
       "mapper",
       {
@@ -2702,7 +2547,7 @@
       [
         {
           "name": "CreativeNetId",
-          "type": "TypedServerNetIdStructCreativeItemNetIdTag"
+          "type": "varint"
         },
         {
           "name": "ItemInstance",
@@ -2950,11 +2795,11 @@
         },
         {
           "name": "DimensionType",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "PackId",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "DefaultBiome",
@@ -2967,15 +2812,6 @@
         {
           "name": "RenderClouds",
           "type": "bool"
-        }
-      ]
-    ],
-    "DimensionType": [
-      "container",
-      [
-        {
-          "name": "Value",
-          "type": "zigzag32"
         }
       ]
     ],
@@ -2992,15 +2828,6 @@
         }
       ]
     ],
-    "DoubleTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "lf64"
-        }
-      ]
-    ],
     "EASAttributeLayerData": [
       "container",
       [
@@ -3010,7 +2837,7 @@
         },
         {
           "name": "Dimension",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "Settings",
@@ -3605,7 +3432,10 @@
         },
         {
           "name": "LocalSettings",
-          "type": "EducationLocalLevelSettings"
+          "type": [
+            "option",
+            "string"
+          ]
         },
         {
           "name": "DeprecatedAlwaysFalse",
@@ -3621,16 +3451,8 @@
       ]
     ],
     "EducationLocalLevelSettings": [
-      "container",
-      [
-        {
-          "name": "CodeBuilderOverrideUri",
-          "type": [
-            "option",
-            "string"
-          ]
-        }
-      ]
+      "option",
+      "string"
     ],
     "EduSharedUriResource": [
       "container",
@@ -3769,15 +3591,6 @@
         {
           "name": "BinaryJsonOutput",
           "type": "string"
-        }
-      ]
-    ],
-    "FloatTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "lf32"
         }
       ]
     ],
@@ -3963,37 +3776,11 @@
       ]
     ],
     "GameRulesChangedPacketData": [
-      "container",
-      [
-        {
-          "name": "RulesList",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "GameRule"
-            }
-          ]
-        }
-      ]
-    ],
-    "Int64Tag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "zigzag64"
-        }
-      ]
-    ],
-    "IntTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "zigzag32"
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "GameRule"
+      }
     ],
     "InventoryAction": [
       "container",
@@ -4021,7 +3808,13 @@
       [
         {
           "name": "Actions",
-          "type": "InventoryTransactionData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "InventoryAction"
+            }
+          ]
         }
       ]
     ],
@@ -4136,19 +3929,11 @@
       ]
     ],
     "InventoryTransactionData": [
-      "container",
-      [
-        {
-          "name": "Actions",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "InventoryAction"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "InventoryAction"
+      }
     ],
     "ItemVersionEnum": [
       "mapper",
@@ -4203,7 +3988,7 @@
         },
         {
           "name": "EnchantNetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -4257,7 +4042,13 @@
       [
         {
           "name": "Actions",
-          "type": "InventoryTransactionData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "InventoryAction"
+            }
+          ]
         },
         {
           "name": "ActionType",
@@ -4395,15 +4186,6 @@
         }
       ]
     ],
-    "ItemStackRequestCerealCraftNonImplementedActionData": [
-      "container",
-      [
-        {
-          "name": "ActionType",
-          "type": "ItemStackRequestActionTypeEnum"
-        }
-      ]
-    ],
     "ItemStackRequestCerealCraftRecipeActionData": [
       "container",
       [
@@ -4413,7 +4195,7 @@
         },
         {
           "name": "RecipeNetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         },
         {
           "name": "NumberOfRequestedCrafts",
@@ -4430,7 +4212,7 @@
         },
         {
           "name": "RecipeNetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         },
         {
           "name": "NumberOfRequestedCrafts",
@@ -4457,7 +4239,7 @@
         },
         {
           "name": "RecipeNetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         },
         {
           "name": "FilteredStringIndex",
@@ -4519,23 +4301,6 @@
         {
           "name": "ResultsIndex",
           "type": "u8"
-        }
-      ]
-    ],
-    "ItemStackRequestCerealDestroyActionData": [
-      "container",
-      [
-        {
-          "name": "ActionType",
-          "type": "ItemStackRequestActionTypeEnum"
-        },
-        {
-          "name": "Amount",
-          "type": "u8"
-        },
-        {
-          "name": "Source",
-          "type": "ItemStackRequestCerealSlotInfoData"
         }
       ]
     ],
@@ -4729,27 +4494,6 @@
         }
       ]
     ],
-    "ItemStackRequestCerealPlaceActionData": [
-      "container",
-      [
-        {
-          "name": "ActionType",
-          "type": "ItemStackRequestActionTypeEnum"
-        },
-        {
-          "name": "Amount",
-          "type": "u8"
-        },
-        {
-          "name": "Source",
-          "type": "ItemStackRequestCerealSlotInfoData"
-        },
-        {
-          "name": "Destination",
-          "type": "ItemStackRequestCerealSlotInfoData"
-        }
-      ]
-    ],
     "ItemStackRequestCerealRecipeIngredientData": [
       "container",
       [
@@ -4819,7 +4563,7 @@
       [
         {
           "name": "ClientRequestId",
-          "type": "TypedClientNetIdStructItemStackRequestIdTagInt32T0"
+          "type": "zigzag32"
         },
         {
           "name": "Actions",
@@ -4868,10 +4612,10 @@
                         "compareTo": "ActionsType",
                         "fields": {
                           "TakeActionData": "ItemStackRequestCerealTakeActionData",
-                          "PlaceActionData": "ItemStackRequestCerealPlaceActionData",
+                          "PlaceActionData": "ItemStackRequestCerealTakeActionData",
                           "SwapActionData": "ItemStackRequestCerealSwapActionData",
                           "DropActionData": "ItemStackRequestCerealDropActionData",
-                          "DestroyActionData": "ItemStackRequestCerealDestroyActionData",
+                          "DestroyActionData": "ItemStackRequestCerealConsumeActionData",
                           "ConsumeActionData": "ItemStackRequestCerealConsumeActionData",
                           "CreateActionData": "ItemStackRequestCerealCreateActionData",
                           "LabTableCombineActionData": "ItemStackRequestCerealLabTableCombineActionData",
@@ -4884,7 +4628,7 @@
                           "CraftRepairAndDisenchantActionData": "ItemStackRequestCerealCraftRepairAndDisenchantActionData",
                           "CraftLoomActionData": "ItemStackRequestCerealCraftLoomActionData",
                           "CraftDiscPressActionData": "ItemStackRequestCerealCraftDiscPressActionData",
-                          "CraftNonImplementedActionData": "ItemStackRequestCerealCraftNonImplementedActionData",
+                          "CraftNonImplementedActionData": "ItemStackRequestCerealLabTableCombineActionData",
                           "CraftResultsActionData": "ItemStackRequestCerealCraftResultsActionData"
                         }
                       }
@@ -4963,103 +4707,6 @@
         {
           "name": "Destination",
           "type": "ItemStackRequestCerealSlotInfoData"
-        }
-      ]
-    ],
-    "ItemStackRequestPacketDataRequestData": [
-      "container",
-      [
-        {
-          "name": "ClientRequestId",
-          "type": "TypedClientNetIdStructItemStackRequestIdTagInt32T0"
-        },
-        {
-          "name": "Actions",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": [
-                "container",
-                [
-                  {
-                    "name": "ActionsType",
-                    "type": [
-                      "mapper",
-                      {
-                        "type": "varint",
-                        "mappings": {
-                          "0": "TakeActionData",
-                          "1": "PlaceActionData",
-                          "2": "SwapActionData",
-                          "3": "DropActionData",
-                          "4": "DestroyActionData",
-                          "5": "ConsumeActionData",
-                          "6": "CreateActionData",
-                          "7": "LabTableCombineActionData",
-                          "8": "BeaconPaymentActionData",
-                          "9": "MineBlockActionData",
-                          "10": "CraftRecipeActionData",
-                          "11": "CraftRecipeAutoActionData",
-                          "12": "CraftCreativeActionData",
-                          "13": "CraftRecipeOptionalActionData",
-                          "14": "CraftRepairAndDisenchantActionData",
-                          "15": "CraftLoomActionData",
-                          "16": "CraftDiscPressActionData",
-                          "17": "CraftNonImplementedActionData",
-                          "18": "CraftResultsActionData"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "anon": true,
-                    "type": [
-                      "switch",
-                      {
-                        "compareTo": "ActionsType",
-                        "fields": {
-                          "TakeActionData": "ItemStackRequestCerealTakeActionData",
-                          "PlaceActionData": "ItemStackRequestCerealPlaceActionData",
-                          "SwapActionData": "ItemStackRequestCerealSwapActionData",
-                          "DropActionData": "ItemStackRequestCerealDropActionData",
-                          "DestroyActionData": "ItemStackRequestCerealDestroyActionData",
-                          "ConsumeActionData": "ItemStackRequestCerealConsumeActionData",
-                          "CreateActionData": "ItemStackRequestCerealCreateActionData",
-                          "LabTableCombineActionData": "ItemStackRequestCerealLabTableCombineActionData",
-                          "BeaconPaymentActionData": "ItemStackRequestCerealBeaconPaymentActionData",
-                          "MineBlockActionData": "ItemStackRequestCerealMineBlockActionData",
-                          "CraftRecipeActionData": "ItemStackRequestCerealCraftRecipeActionData",
-                          "CraftRecipeAutoActionData": "ItemStackRequestCerealCraftRecipeAutoActionData",
-                          "CraftCreativeActionData": "ItemStackRequestCerealCraftCreativeActionData",
-                          "CraftRecipeOptionalActionData": "ItemStackRequestCerealCraftRecipeOptionalActionData",
-                          "CraftRepairAndDisenchantActionData": "ItemStackRequestCerealCraftRepairAndDisenchantActionData",
-                          "CraftLoomActionData": "ItemStackRequestCerealCraftLoomActionData",
-                          "CraftDiscPressActionData": "ItemStackRequestCerealCraftDiscPressActionData",
-                          "CraftNonImplementedActionData": "ItemStackRequestCerealCraftNonImplementedActionData",
-                          "CraftResultsActionData": "ItemStackRequestCerealCraftResultsActionData"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "name": "StringsToFilter",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "string"
-            }
-          ]
-        },
-        {
-          "name": "StringsToFilterOrigin",
-          "type": "TextProcessingEventOriginEnum"
         }
       ]
     ],
@@ -5167,7 +4814,7 @@
         },
         {
           "name": "ClientRequestId",
-          "type": "TypedClientNetIdStructItemStackRequestIdTagInt32T0"
+          "type": "zigzag32"
         },
         {
           "name": "Containers",
@@ -5203,7 +4850,7 @@
           "name": "ItemStackNetId",
           "type": [
             "option",
-            "TypedServerNetIdStructItemStackNetIdTagInt32T0"
+            "zigzag32"
           ]
         },
         {
@@ -5264,7 +4911,13 @@
       [
         {
           "name": "Actions",
-          "type": "InventoryTransactionData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "InventoryAction"
+            }
+          ]
         },
         {
           "name": "ActionType",
@@ -5332,11 +4985,17 @@
       [
         {
           "name": "Actions",
-          "type": "InventoryTransactionData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "InventoryAction"
+            }
+          ]
         },
         {
           "name": "RuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "ActionType",
@@ -5937,19 +5596,6 @@
         }
       ]
     ],
-    "LegacyTelemetryEventPacketPayloadPOICauldronUsed": [
-      "container",
-      [
-        {
-          "name": "BlockInteractionType",
-          "type": "MinecraftEventingPOIBlockInteractionTypeEnum"
-        },
-        {
-          "name": "ItemId",
-          "type": "li16"
-        }
-      ]
-    ],
     "LegacyTelemetryEventPacketPayloadPortalCreated": [
       "container",
       [
@@ -6016,15 +5662,6 @@
         {
           "name": "RedstoneLevel",
           "type": "zigzag32"
-        }
-      ]
-    ],
-    "LevelChunkPacketPayloadSubChunkMetadata": [
-      "container",
-      [
-        {
-          "name": "BlobId",
-          "type": "lu64"
         }
       ]
     ],
@@ -6375,7 +6012,7 @@
       [
         {
           "name": "GroupHandle",
-          "type": "WaypointGroupWaypointHandle"
+          "type": "uuid"
         },
         {
           "name": "ServerWaypointPayload",
@@ -6451,7 +6088,7 @@
         },
         {
           "name": "Color",
-          "type": "MceColor"
+          "type": "li32"
         }
       ]
     ],
@@ -6490,7 +6127,7 @@
           "name": "EntityID",
           "type": [
             "option",
-            "ActorUniqueID"
+            "zigzag64"
           ]
         },
         {
@@ -6553,8 +6190,6 @@
         }
       ]
     ],
-    "MceColor": "li32",
-    "MceUUID": "uuid",
     "MemoryMemoryCategoryEnum": [
       "mapper",
       {
@@ -6705,7 +6340,7 @@
       [
         {
           "name": "ActorRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Header",
@@ -6734,7 +6369,7 @@
       [
         {
           "name": "ActorRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "NewPositionX",
@@ -6818,11 +6453,11 @@
       [
         {
           "name": "MultiRecipeUUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "NetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -6851,21 +6486,18 @@
         }
       ]
     ],
-    "NetworkPermissions": [
-      "container",
-      [
-        {
-          "name": "ServerAuthSoundEnabled",
-          "type": "bool"
-        }
-      ]
-    ],
     "NormalTransactionData": [
       "container",
       [
         {
           "name": "Actions",
-          "type": "InventoryTransactionData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "InventoryAction"
+            }
+          ]
         }
       ]
     ],
@@ -6874,7 +6506,7 @@
       [
         {
           "name": "LegacyRequestID",
-          "type": "TypedClientNetIdStructItemStackLegacyRequestIdTagInt32T0"
+          "type": "zigzag32"
         },
         {
           "name": "LegacySetItemSlots",
@@ -6900,11 +6532,11 @@
       [
         {
           "name": "PackUUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "PackVersion",
-          "type": "SemVersion"
+          "type": "string"
         }
       ]
     ],
@@ -6928,8 +6560,8 @@
           "type": "string"
         },
         {
-          "name": "ContentIdentity",
-          "type": "ContentIdentity"
+          "name": "Identity",
+          "type": "string"
         },
         {
           "name": "HasScripts",
@@ -7006,7 +6638,7 @@
         },
         {
           "name": "PackUUID",
-          "type": "MceUUID"
+          "type": "uuid"
         }
       ]
     ],
@@ -7076,15 +6708,6 @@
         }
       ]
     ],
-    "PlayerInputTick": [
-      "container",
-      [
-        {
-          "name": "InputTick",
-          "type": "varint64"
-        }
-      ]
-    ],
     "PlayerListPacketTypeEnum": [
       "mapper",
       {
@@ -7127,11 +6750,11 @@
         },
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "ActorUniqueID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "PlayerName",
@@ -7171,7 +6794,7 @@
         },
         {
           "name": "PlayerColor",
-          "type": "MceColor"
+          "type": "li32"
         }
       ]
     ],
@@ -7184,7 +6807,7 @@
         },
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         }
       ]
     ],
@@ -7230,15 +6853,6 @@
         {
           "name": "IsPartyLeader",
           "type": "bool"
-        }
-      ]
-    ],
-    "PlayerScoreboardId": [
-      "container",
-      [
-        {
-          "name": "PlayerUniqueId",
-          "type": "zigzag64"
         }
       ]
     ],
@@ -7289,15 +6903,6 @@
         }
       ]
     ],
-    "PlayerUpdateEntityOverridesPacketPayloadRemoveOverride": [
-      "container",
-      [
-        {
-          "name": "Type",
-          "type": "UpdateTypeStringEnum"
-        }
-      ]
-    ],
     "PlayerVideoCapturePacketPayloadStartVideoCapture": [
       "container",
       [
@@ -7314,15 +6919,6 @@
     "PlayerVideoCapturePacketPayloadStopVideoCapture": [
       "container",
       []
-    ],
-    "PositionTrackingId": [
-      "container",
-      [
-        {
-          "name": "Value",
-          "type": "zigzag32"
-        }
-      ]
     ],
     "PotionMixDataEntry": [
       "container",
@@ -7424,21 +7020,21 @@
           "name": "Color",
           "type": [
             "option",
-            "MceColor"
+            "li32"
           ]
         },
         {
           "name": "DimensionID",
           "type": [
             "option",
-            "DimensionType"
+            "zigzag32"
           ]
         },
         {
           "name": "AttachedToEntityID",
           "type": [
             "option",
-            "ActorUniqueID"
+            "zigzag64"
           ]
         },
         {
@@ -7565,7 +7161,7 @@
         },
         {
           "name": "ScoreboardId",
-          "type": "ScoreboardId"
+          "type": "zigzag64"
         },
         {
           "name": "ObjectiveName",
@@ -7616,31 +7212,12 @@
         }
       ]
     ],
-    "ResourcePackClientResponsePacketPayloadDownloadingFinished": [
-      "container",
-      [
-        {
-          "name": "ResponseType",
-          "type": "ResourcePackResponseStringEnum"
-        }
-      ]
-    ],
-    "ResourcePackClientResponsePacketPayloadResourcePackStackFinished": [
-      "container",
-      [
-        {
-          "name": "ResponseType",
-          "type": "ResourcePackResponseStringEnum"
-        }
-      ]
-    ],
-    "ScoreboardId": "zigzag64",
     "ScoreboardIdentityPacketInfo": [
       "container",
       [
         {
           "name": "ScoreboardId",
-          "type": "ScoreboardId"
+          "type": "zigzag64"
         },
         {
           "name": "PlayerUniqueId",
@@ -7648,15 +7225,6 @@
             "option",
             "zigzag64"
           ]
-        }
-      ]
-    ],
-    "SemVersion": [
-      "container",
-      [
-        {
-          "name": "Version",
-          "type": "string"
         }
       ]
     ],
@@ -7802,7 +7370,7 @@
         },
         {
           "name": "PackId",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "IsDefaultPiece",
@@ -7890,7 +7458,7 @@
         },
         {
           "name": "SkinColor",
-          "type": "MceColor"
+          "type": "li32"
         },
         {
           "name": "PersonaPieces",
@@ -7917,7 +7485,13 @@
                   },
                   {
                     "name": "value",
-                    "type": "TintMapColor"
+                    "type": [
+                      "array",
+                      {
+                        "count": 4,
+                        "type": "li32"
+                      }
+                    ]
                   }
                 ]
               ]
@@ -7985,7 +7559,7 @@
       [
         {
           "name": "ExperienceId",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "ExperienceName",
@@ -7995,7 +7569,7 @@
           "name": "WorldId",
           "type": [
             "option",
-            "MceUUID"
+            "uuid"
           ]
         },
         {
@@ -8013,7 +7587,7 @@
           "name": "TargetId",
           "type": [
             "option",
-            "MceUUID"
+            "uuid"
           ]
         },
         {
@@ -8032,26 +7606,9 @@
         }
       ]
     ],
-    "ServerConfigurationManagedChatJoinInfo": [
-      "container",
-      [
-        {
-          "name": "Enabled",
-          "type": "bool"
-        }
-      ]
-    ],
     "ServerConfigurationPresenceConfiguration": [
-      "container",
-      [
-        {
-          "name": "RichPresenceId",
-          "type": [
-            "option",
-            "string"
-          ]
-        }
-      ]
+      "option",
+      "string"
     ],
     "ServerConfigurationServerConfigurationJoinInfo": [
       "container",
@@ -8081,12 +7638,11 @@
           "name": "ManagedChat",
           "type": [
             "option",
-            "ServerConfigurationManagedChatJoinInfo"
+            "bool"
           ]
         }
       ]
     ],
-    "ServerSoundHandle": "lu64",
     "ServerWaypointPayload": [
       "container",
       [
@@ -8126,7 +7682,7 @@
           "name": "Color",
           "type": [
             "option",
-            "MceColor"
+            "li32"
           ]
         },
         {
@@ -8140,7 +7696,7 @@
           "name": "ActorUniqueID",
           "type": [
             "option",
-            "ActorUniqueID"
+            "zigzag64"
           ]
         }
       ]
@@ -8182,7 +7738,7 @@
         },
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "Tag",
@@ -8205,7 +7761,7 @@
         },
         {
           "name": "NetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -8238,7 +7794,7 @@
         },
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "Tag",
@@ -8257,7 +7813,7 @@
         },
         {
           "name": "NetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -8541,15 +8097,6 @@
         }
       ]
     ],
-    "SharedTypesV1260CameraSplineControlPoint": [
-      "container",
-      [
-        {
-          "name": "Position",
-          "type": "Vec3"
-        }
-      ]
-    ],
     "SharedTypesV1260CameraSplineDefinition": [
       "container",
       [
@@ -8571,7 +8118,7 @@
             "array",
             {
               "countType": "varint",
-              "type": "SharedTypesV1260CameraSplineControlPoint"
+              "type": "Vec3"
             }
           ]
         },
@@ -8847,15 +8394,6 @@
         }
       ]
     ],
-    "ShortTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "li16"
-        }
-      ]
-    ],
     "SkinImage": [
       "container",
       [
@@ -8908,7 +8446,7 @@
         },
         {
           "name": "NetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -8937,7 +8475,7 @@
         },
         {
           "name": "NetId",
-          "type": "TypedServerNetIdStructRecipeNetIdTag"
+          "type": "varint"
         }
       ]
     ],
@@ -8959,15 +8497,6 @@
         {
           "name": "OwnerId",
           "type": "string"
-        }
-      ]
-    ],
-    "SoundAttachOptions": [
-      "container",
-      [
-        {
-          "name": "EntityToAttachToID",
-          "type": "ActorRuntimeID"
         }
       ]
     ],
@@ -9000,24 +8529,6 @@
         {
           "name": "TargetVolume",
           "type": "lf32"
-        }
-      ]
-    ],
-    "SoundDataEventPause": [
-      "container",
-      [
-        {
-          "name": "Type",
-          "type": "SoundDataEventTypeEnum"
-        }
-      ]
-    ],
-    "SoundDataEventResume": [
-      "container",
-      [
-        {
-          "name": "Type",
-          "type": "SoundDataEventTypeEnum"
         }
       ]
     ],
@@ -9102,15 +8613,6 @@
         {
           "name": "NumSegments",
           "type": "u8"
-        }
-      ]
-    ],
-    "StringTag": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": "string"
         }
       ]
     ],
@@ -9235,7 +8737,7 @@
         },
         {
           "name": "LastEditPlayer",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Rotation",
@@ -9446,19 +8948,11 @@
       ]
     ],
     "SynchedActorDataCopyableDataList": [
-      "container",
-      [
-        {
-          "name": "Data",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "DataItemEntry"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "countType": "varint",
+        "type": "DataItemEntry"
+      }
     ],
     "SyncWorldClocksPacketPayloadAddTimeMarkerData": [
       "container",
@@ -9560,7 +9054,7 @@
           "name": "BackgroundColor",
           "type": [
             "option",
-            "MceColor"
+            "li32"
           ]
         },
         {
@@ -9683,19 +9177,11 @@
       ]
     ],
     "TintMapColor": [
-      "container",
-      [
-        {
-          "name": "Colors",
-          "type": [
-            "array",
-            {
-              "count": 4,
-              "type": "MceColor"
-            }
-          ]
-        }
-      ]
+      "array",
+      {
+        "count": 4,
+        "type": "li32"
+      }
     ],
     "TransferPlayerUIOptions": [
       "container",
@@ -9781,51 +9267,6 @@
         }
       ]
     ],
-    "TypedClientNetIdStructItemStackLegacyRequestIdTagInt32T0": [
-      "container",
-      [
-        {
-          "name": "ID",
-          "type": "zigzag32"
-        }
-      ]
-    ],
-    "TypedClientNetIdStructItemStackRequestIdTagInt32T0": [
-      "container",
-      [
-        {
-          "name": "ID",
-          "type": "zigzag32"
-        }
-      ]
-    ],
-    "TypedServerNetIdStructCreativeItemNetIdTag": [
-      "container",
-      [
-        {
-          "name": "ID",
-          "type": "varint"
-        }
-      ]
-    ],
-    "TypedServerNetIdStructItemStackNetIdTagInt32T0": [
-      "container",
-      [
-        {
-          "name": "ID",
-          "type": "zigzag32"
-        }
-      ]
-    ],
-    "TypedServerNetIdStructRecipeNetIdTag": [
-      "container",
-      [
-        {
-          "name": "RawId",
-          "type": "varint"
-        }
-      ]
-    ],
     "UpdateSubChunkBlocksChangedInfo": [
       "container",
       [
@@ -9906,15 +9347,6 @@
         }
       ]
     ],
-    "VoxelShapesRegistryHandle": [
-      "container",
-      [
-        {
-          "name": "Value",
-          "type": "lu16"
-        }
-      ]
-    ],
     "VoxelShapesSerializableCells": [
       "container",
       [
@@ -9981,24 +9413,6 @@
         }
       ]
     ],
-    "WaypointGroupWaypointHandle": [
-      "container",
-      [
-        {
-          "name": "UUID",
-          "type": "MceUUID"
-        }
-      ]
-    ],
-    "WebSocketPacketData": [
-      "container",
-      [
-        {
-          "name": "WebsocketServerURI",
-          "type": "string"
-        }
-      ]
-    ],
     "WorldClockData": [
       "container",
       [
@@ -10039,7 +9453,7 @@
         },
         {
           "name": "DimensionType",
-          "type": "DimensionType"
+          "type": "zigzag32"
         }
       ]
     ],
@@ -10117,7 +9531,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "EventID",
@@ -10158,11 +9572,11 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "ActorType",
@@ -10200,7 +9614,13 @@
         },
         {
           "name": "ActorData",
-          "type": "SynchedActorDataCopyableDataList"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "DataItemEntry"
+            }
+          ]
         },
         {
           "name": "SynchedProperties",
@@ -10239,11 +9659,11 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Item",
@@ -10259,7 +9679,13 @@
         },
         {
           "name": "EntityData",
-          "type": "SynchedActorDataCopyableDataList"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "DataItemEntry"
+            }
+          ]
         },
         {
           "name": "IsFromFishing",
@@ -10272,11 +9698,11 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Position",
@@ -10297,7 +9723,7 @@
       [
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "PlayerName",
@@ -10305,7 +9731,7 @@
         },
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "PlatformChatId",
@@ -10337,7 +9763,13 @@
         },
         {
           "name": "EntityData",
-          "type": "SynchedActorDataCopyableDataList"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "DataItemEntry"
+            }
+          ]
         },
         {
           "name": "SynchedProperties",
@@ -10436,7 +9868,7 @@
         },
         {
           "name": "RuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         }
       ]
     ],
@@ -10473,7 +9905,7 @@
             "array",
             {
               "countType": "varint",
-              "type": "ActorRuntimeID"
+              "type": "varint64"
             }
           ]
         }
@@ -10518,7 +9950,7 @@
         },
         {
           "name": "TargetActorRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Data",
@@ -10551,7 +9983,7 @@
       [
         {
           "name": "WebSocketData",
-          "type": "WebSocketPacketData"
+          "type": "string"
         }
       ]
     ],
@@ -10685,7 +10117,13 @@
         },
         {
           "name": "StringList",
-          "type": "BiomeStringList"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "string"
+            }
+          ]
         }
       ]
     ],
@@ -10766,7 +10204,7 @@
             {
               "compareTo": "Operation",
               "fields": {
-                "ReplacePage": "BookEditActionReplacePage",
+                "ReplacePage": "BookEditActionAddPage",
                 "AddPage": "BookEditActionAddPage",
                 "DeletePage": "BookEditActionDeletePage",
                 "SwapPages": "BookEditActionSwapPages",
@@ -10828,7 +10266,7 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "EventType",
@@ -10973,11 +10411,11 @@
       [
         {
           "name": "CameraID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "TargetPlayerID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -10986,7 +10424,13 @@
       [
         {
           "name": "CameraPresets",
-          "type": "CameraPresetsData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "SharedTypesV12650CameraPreset"
+            }
+          ]
         }
       ]
     ],
@@ -11051,7 +10495,7 @@
       [
         {
           "name": "DimensionID",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "Position",
@@ -11075,7 +10519,7 @@
       [
         {
           "name": "ActorId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "PropertyName",
@@ -11294,7 +10738,7 @@
       [
         {
           "name": "MapID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Dimension",
@@ -11316,7 +10760,7 @@
               "array",
               {
                 "countType": "varint",
-                "type": "ActorUniqueID"
+                "type": "zigzag64"
               }
             ]
           ]
@@ -11462,11 +10906,11 @@
         },
         {
           "name": "SharedMetadata",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         },
         {
           "name": "PlaybackContent",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         }
       ]
     ],
@@ -11486,11 +10930,11 @@
       [
         {
           "name": "SharedMetadata",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         },
         {
           "name": "PlaybackContent",
-          "type": "AudioSignedAudioContent"
+          "type": "string"
         },
         {
           "name": "PlaybackType",
@@ -11529,7 +10973,7 @@
                 "name": "ServerSoundHandle",
                 "type": [
                   "option",
-                  "ServerSoundHandle"
+                  "lu64"
                 ]
               },
               {
@@ -11550,7 +10994,7 @@
                 "name": "AttachOptions",
                 "type": [
                   "option",
-                  "SoundAttachOptions"
+                  "varint64"
                 ]
               }
             ]
@@ -11563,7 +11007,7 @@
       [
         {
           "name": "PlayerId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "ContainerId",
@@ -11636,7 +11080,7 @@
       [
         {
           "name": "ServerSoundHandle",
-          "type": "ServerSoundHandle"
+          "type": "lu64"
         },
         {
           "name": "Event",
@@ -11668,8 +11112,8 @@
                 "SetPitch": "SoundDataEventSetPitch",
                 "Fade": "SoundDataEventFade",
                 "SeekTo": "SoundDataEventSeekTo",
-                "Pause": "SoundDataEventPause",
-                "Resume": "SoundDataEventResume"
+                "Pause": "SoundDataEventStop",
+                "Resume": "SoundDataEventStop"
               }
             }
           ]
@@ -11757,11 +11201,23 @@
       [
         {
           "name": "ActorDataFlag",
-          "type": "ActorDataFlagComponent"
+          "type": [
+            "array",
+            {
+              "count": 17,
+              "type": "u8"
+            }
+          ]
         },
         {
           "name": "ActorBoundingBox",
-          "type": "ActorDataBoundingBoxComponent"
+          "type": [
+            "array",
+            {
+              "count": 3,
+              "type": "lf32"
+            }
+          ]
         },
         {
           "name": "MovementAttributes",
@@ -11775,7 +11231,7 @@
         },
         {
           "name": "ActorUniqueID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "ActorFlyingState",
@@ -12054,7 +11510,7 @@
         },
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -12132,7 +11588,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -12330,7 +11786,7 @@
       [
         {
           "name": "ActorId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Data",
@@ -12608,7 +12064,7 @@
       [
         {
           "name": "RuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "EmotePieceIds",
@@ -12616,7 +12072,7 @@
             "array",
             {
               "countType": "varint",
-              "type": "MceUUID"
+              "type": "uuid"
             }
           ]
         }
@@ -12627,7 +12083,7 @@
       [
         {
           "name": "ActorRuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "EmoteId",
@@ -12671,7 +12127,13 @@
       [
         {
           "name": "RuleData",
-          "type": "GameRulesChangedPacketData"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "GameRule"
+            }
+          ]
         }
       ]
     ],
@@ -12901,7 +12363,7 @@
         },
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Position",
@@ -12975,7 +12437,7 @@
       [
         {
           "name": "LegacyRequestID",
-          "type": "TypedClientNetIdStructItemStackLegacyRequestIdTagInt32T0"
+          "type": "zigzag32"
         },
         {
           "name": "LegacySetItemSlots",
@@ -13048,7 +12510,7 @@
             "array",
             {
               "countType": "varint",
-              "type": "ItemStackRequestPacketDataRequestData"
+              "type": "ItemStackRequestCerealRequestData"
             }
           ]
         }
@@ -13189,7 +12651,7 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "EventType",
@@ -13249,7 +12711,7 @@
                 "BossKilled": "LegacyTelemetryEventPacketPayloadBossKilled",
                 "SlashCommand": "LegacyTelemetryEventPacketPayloadSlashCommand",
                 "MobBorn": "LegacyTelemetryEventPacketPayloadMobBorn",
-                "POICauldronUsed": "LegacyTelemetryEventPacketPayloadPOICauldronUsed",
+                "POICauldronUsed": "LegacyTelemetryEventPacketPayloadComposterUsed",
                 "ComposterUsed": "LegacyTelemetryEventPacketPayloadComposterUsed",
                 "BellUsed": "LegacyTelemetryEventPacketPayloadBellUsed",
                 "ActorDefinition": "LegacyTelemetryEventPacketPayloadActorDefinition",
@@ -13293,7 +12755,7 @@
         },
         {
           "name": "DimensionId",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "SubChunksCount",
@@ -13316,7 +12778,7 @@
             "array",
             {
               "countType": "varint",
-              "type": "LevelChunkPacketPayloadSubChunkMetadata"
+              "type": "lu64"
             }
           ]
         },
@@ -13439,11 +12901,11 @@
       [
         {
           "name": "OriginalMapId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "NewMapId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -13452,7 +12914,7 @@
       [
         {
           "name": "MapUniqueID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "ClientPixelsList",
@@ -13471,7 +12933,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Head",
@@ -13512,7 +12974,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "EventID",
@@ -13536,7 +12998,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         },
         {
           "name": "Ambient",
@@ -13549,7 +13011,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Item",
@@ -13620,7 +13082,7 @@
       [
         {
           "name": "MRuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "MMotion",
@@ -13666,7 +13128,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "EffectID",
@@ -13678,7 +13140,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -13699,7 +13161,7 @@
       [
         {
           "name": "PlayerRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Position",
@@ -13723,7 +13185,7 @@
         },
         {
           "name": "RidingRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "TeleportData",
@@ -13734,7 +13196,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -13904,7 +13366,7 @@
       [
         {
           "name": "NPCRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "RequestType",
@@ -14063,7 +13525,7 @@
       [
         {
           "name": "PlayerRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Action",
@@ -14264,7 +13726,7 @@
         },
         {
           "name": "ClientTick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         },
         {
           "name": "PosDelta",
@@ -14308,7 +13770,7 @@
           "name": "ClientPredictedVehicle",
           "type": [
             "option",
-            "ActorUniqueID"
+            "zigzag64"
           ]
         },
         {
@@ -14422,7 +13884,7 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Location",
@@ -14457,7 +13919,7 @@
       [
         {
           "name": "UUID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "SerializedSkin",
@@ -14525,7 +13987,7 @@
       [
         {
           "name": "TargetID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "PropertyIndex",
@@ -14554,7 +14016,7 @@
               "compareTo": "Update",
               "fields": {
                 "ClearOverride": "PlayerUpdateEntityOverridesPacketPayloadClearOverride",
-                "RemoveOverride": "PlayerUpdateEntityOverridesPacketPayloadRemoveOverride",
+                "RemoveOverride": "PlayerUpdateEntityOverridesPacketPayloadClearOverride",
                 "IntOverride": "PlayerUpdateEntityOverridesPacketPayloadIntOverride",
                 "FloatOverride": "PlayerUpdateEntityOverridesPacketPayloadFloatOverride"
               }
@@ -14651,7 +14113,7 @@
           "name": "ServerSoundHandle",
           "type": [
             "option",
-            "ServerSoundHandle"
+            "lu64"
           ]
         },
         {
@@ -14672,7 +14134,7 @@
           "name": "AttachOptions",
           "type": [
             "option",
-            "SoundAttachOptions"
+            "varint64"
           ]
         }
       ]
@@ -14722,7 +14184,7 @@
         },
         {
           "name": "Id",
-          "type": "PositionTrackingId"
+          "type": "zigzag32"
         }
       ]
     ],
@@ -14746,7 +14208,7 @@
         },
         {
           "name": "Id",
-          "type": "PositionTrackingId"
+          "type": "zigzag32"
         },
         {
           "name": "PositionTrackingData",
@@ -14793,7 +14255,7 @@
         },
         {
           "name": "ServerSoundHandle",
-          "type": "ServerSoundHandle"
+          "type": "lu64"
         }
       ]
     ],
@@ -14806,7 +14268,7 @@
       [
         {
           "name": "TargetActorID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         }
       ]
     ],
@@ -14951,8 +14413,8 @@
               "fields": {
                 "Cancel": "ResourcePackClientResponsePacketPayloadCancel",
                 "Downloading": "ResourcePackClientResponsePacketPayloadDownloading",
-                "DownloadingFinished": "ResourcePackClientResponsePacketPayloadDownloadingFinished",
-                "ResourcePackStackFinished": "ResourcePackClientResponsePacketPayloadResourcePackStackFinished"
+                "DownloadingFinished": "ResourcePackClientResponsePacketPayloadCancel",
+                "ResourcePackStackFinished": "ResourcePackClientResponsePacketPayloadCancel"
               }
             }
           ]
@@ -15097,7 +14559,7 @@
         },
         {
           "name": "PlayerRuntimeId",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         }
       ]
     ],
@@ -15326,7 +14788,7 @@
       [
         {
           "name": "PackId",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "PackSettingName",
@@ -15427,7 +14889,10 @@
           "name": "PresenceConfiguration",
           "type": [
             "option",
-            "ServerConfigurationPresenceConfiguration"
+            [
+              "option",
+              "string"
+            ]
           ]
         }
       ]
@@ -15488,11 +14953,17 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "ActorData",
-          "type": "SynchedActorDataCopyableDataList"
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "DataItemEntry"
+            }
+          ]
         },
         {
           "name": "SynchedProperties",
@@ -15500,7 +14971,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -15518,7 +14989,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "Motion",
@@ -15526,7 +14997,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -15655,7 +15126,7 @@
       [
         {
           "name": "PlayerID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         }
       ]
     ],
@@ -15664,7 +15135,7 @@
       [
         {
           "name": "Passenger",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "PassengerOfBlockData",
@@ -15819,7 +15290,7 @@
         },
         {
           "name": "DimensionType",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "SpawnBlockPos",
@@ -15908,7 +15379,7 @@
       [
         {
           "name": "PlayerRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "CreditsState",
@@ -15941,7 +15412,7 @@
       [
         {
           "name": "OfferId",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "RedirectType",
@@ -16013,7 +15484,7 @@
         },
         {
           "name": "ActorId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Position",
@@ -16037,11 +15508,11 @@
       [
         {
           "name": "EntityID",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "RuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "GameType",
@@ -16119,7 +15590,7 @@
         },
         {
           "name": "WorldTemplateID",
-          "type": "MceUUID"
+          "type": "uuid"
         },
         {
           "name": "ServerEnabledClientSideGeneration",
@@ -16130,8 +15601,8 @@
           "type": "bool"
         },
         {
-          "name": "NetworkPermissions",
-          "type": "NetworkPermissions"
+          "name": "ServerAuthSoundEnabled",
+          "type": "bool"
         },
         {
           "name": "ServerConfigurationJoinInfo",
@@ -16258,7 +15729,7 @@
         },
         {
           "name": "DimensionType",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "CenterPos",
@@ -16281,7 +15752,7 @@
       [
         {
           "name": "DimensionType",
-          "type": "DimensionType"
+          "type": "zigzag32"
         },
         {
           "name": "SubChunkPositionOffsetList",
@@ -16363,11 +15834,11 @@
       [
         {
           "name": "ItemRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "ActorRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         }
       ]
     ],
@@ -16556,7 +16027,7 @@
       [
         {
           "name": "TargetRuntimeID",
-          "type": "ActorRuntimeID"
+          "type": "varint64"
         },
         {
           "name": "AttributeList",
@@ -16570,7 +16041,7 @@
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -16681,7 +16152,7 @@
         },
         {
           "name": "EntityUniqueId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Data",
@@ -16698,11 +16169,11 @@
         },
         {
           "name": "TargetPlayer",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "Tick",
-          "type": "PlayerInputTick"
+          "type": "varint64"
         }
       ]
     ],
@@ -16774,11 +16245,11 @@
         },
         {
           "name": "EntityUniqueId",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "LastTradingPlayer",
-          "type": "ActorUniqueID"
+          "type": "zigzag64"
         },
         {
           "name": "DisplayName",
@@ -16897,7 +16368,7 @@
                   },
                   {
                     "name": "value",
-                    "type": "VoxelShapesRegistryHandle"
+                    "type": "lu16"
                   }
                 ]
               ]

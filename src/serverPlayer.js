@@ -43,13 +43,13 @@ class Player extends Connection {
     sendNetworkSettings() {
         this.batch.updateCompressionSettings(this)
 
-        this.write('network_settings', {
-            compression_threshold: this.server.compressionThreshold,
-            compression_algorithm: this.server.compressionAlgorithm,
-            client_throttle: false,
-            client_throttle_threshold: 0,
-            client_throttle_scalar: 0,
-            sctp_recovery_profile: 'default'
+        this.write("NetworkSettings", {
+            CompressionThreshold: this.server.compressionThreshold,
+            CompressionAlgorithm: this.server.compressionAlgorithm,
+            ClientThrottleEnabled: false,
+            ClientThrottleThreshold: 0,
+            ClientThrottleScalar: 0,
+            SCTPRecoveryProfile: 0
         })
 
         this._sentNetworkSettings = true
@@ -62,16 +62,16 @@ class Player extends Connection {
         const body = packet.data
         this.emit('loggingIn', body)
 
-        const clientVer = body.params.protocol_version
+        const clientVer = body.params.ClientNetworkVersion
 
-        const tokens = body.params.tokens
+        const tokens = body.params.ConnectionRequest
         const decode = (data) => data.split('.').map(k => Buffer.from(k, 'base64'))
 
-        let [sh, skinData] = decode(String(tokens.client))
+        let [sh, skinData] = decode(String(tokens.Client))
         const skinHeader = JSON.parse(String(sh))
         skinData = JSON.parse(String(skinData))
 
-        const identity = JSON.parse(String(tokens.identity))
+        const identity = JSON.parse(String(tokens.Identity));
         let tokenData = {}
         if (identity.Token) {
             tokenData = JSON.parse(String(decode(String(identity.Token))[1]))
@@ -97,7 +97,7 @@ class Player extends Connection {
         const skipHandshake = this.disableEncryption && process.env.RELAY_SKIP_HANDSHAKE !== '0'
 
         if (!skipHandshake) {
-            this.write('server_to_client_handshake', { token })
+            this.write("ServerToClientHandshake", { HandshakeWebToken: token })
 
             const initial = this.secretKeyBytes.slice(0, 16)
             this.startEncryption(initial)
@@ -118,7 +118,8 @@ class Player extends Connection {
      */
     sendDisconnectStatus(playStatus) {
         if (this.status === ClientStatus.Disconnected) return
-        this.write('play_status', { status: playStatus })
+        const status = { login_success: 0, player_spawn: 3 }[playStatus] ?? playStatus;
+        this.write("PlayStatus", { Status: status })
         this.close('kick')
     }
 
@@ -131,11 +132,12 @@ class Player extends Connection {
         this._disconnecting = true
 
         try {
-            this.write('disconnect', {
-                reason: 'disconnected',
-                hide_disconnect_reason: hide,
-                message: reason,
-                filtered_message: ''
+            this.write("Disconnect", {
+                Reason: 41,
+                Messages: {
+                    _variant: 0,
+                    value: { Message: reason, FilteredMessage: '' }
+                }
             })
         } catch (e) {
         }
@@ -158,7 +160,7 @@ class Player extends Connection {
     // Client to Server handshake response. This indicates successful encryption
     onHandshake() {
         // https://wiki.vg/Bedrock_Protocol#Play_Status
-        this.write('play_status', { status: 'login_success' })
+        this.write("PlayStatus", { Status: 0 })
         this.status = ClientStatus.Initializing
         this.emit('join')
     }
@@ -173,19 +175,19 @@ class Player extends Connection {
 
         switch (des.data.name) {
             // This is the first packet on 1.19.30 & above
-            case 'request_network_settings':
+            case "RequestNetworkSettings":
                 this.sendNetworkSettings()
                 this.compressionLevel = this.server.compressionLevel
                 return
             // Below 1.19.30, this is the first packet.
-            case 'login':
+            case "Login":
                 this.onLogin(des)
                 if (!this._sentNetworkSettings) this.sendNetworkSettings()
                 return
-            case 'client_to_server_handshake':
+            case "ClientToServerHandshake":
                 this.onHandshake()
                 break
-            case 'set_local_player_as_initialized':
+            case "SetLocalPlayerAsInitialized":
                 this.status = ClientStatus.Initialized
                 this.emit('spawn')
                 break

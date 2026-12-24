@@ -25,10 +25,10 @@ class RelayPlayer extends Player {
 
     forwardToUpstream(data, packet, modified) {
         switch (data.name) {
-            case 'client_cache_status':
-                this.upstream.write('client_cache_status', { enabled: this.enableChunkCaching })
+            case 'ClientCacheStatus':
+                this.upstream.write('ClientCacheStatus', { IsCacheSupported: this.enableChunkCaching })
                 return
-            case 'set_local_player_as_initialized':
+            case 'SetLocalPlayerAsInitialized':
                 this.status = 3
                 break;
         }
@@ -56,39 +56,27 @@ class RelayPlayer extends Player {
 
         const { name, params } = des.data
 
-        if (name === 'play_status' && params.status === 'login_success') return
-
+        if (name === "PlayStatus" && params.Status === 0) return;
         this.emit('clientbound', des.data, des)
 
         if (!des.canceled) {
             switch (name) {
-                case 'start_game':
-                    this.player_unique_id = params.entity_id;
+                case "StartGame":
+                    this.player_unique_id = params.EntityID;
                     this.sentStartGame = true
                     this.flushChunks();
                     break;
-                case 'level_chunk':
+                case "LevelChunk":
                     if (!this.sentStartGame) {
                         this.chunkSendCache.push(packet);
                         return;
                     }
                     break;
-                case 'item_registry':
-                    const states = params.itemstates;
-                    if (states) {
-                        for (let i = 0; i < states.length; i++) {
-                            if (states[i].name === 'minecraft:shield') {
-                                const rid = states[i].runtime_id;
-                                this.serializer.proto.setVariable('ShieldItemID', rid);
-                                this.deserializer.proto.setVariable('ShieldItemID', rid);
-                                break;
-                            }
-                        }
-                    }
+                case "ItemRegistry":
                     break;
-                case 'update_player_game_type':
-                    if (this.player_unique_id === params.player_unique_id) {
-                        this.write("set_player_game_type", { gamemode: params.gamemode });
+                case "UpdatePlayerGameType":
+                    if (this.player_unique_id === params.TargetPlayer) {
+                        this.write("SetPlayerGameType", { PlayerGameType: params.PlayerGameType });
                     }
                     break
             }
@@ -216,17 +204,17 @@ class Relay extends Server {
                 return
             }
 
-            client.once('resource_packs_info', (params) => {
-                if (settled) return
-                settled = true
+                client.once("ResourcePacksInfo", (params) => {
+                if (settled) return;
+                settled = true;
                 clearTimeout(timer)
-                client.write('client_cache_status', { enabled: false })
+                client.write("ClientCacheStatus", { IsCacheSupported: false })
 
                 ds.upstream = client
 
-                const data = { name: 'resource_packs_info', params }
-                ds.emit('clientbound', data, { canceled: false })
-                ds.write('resource_packs_info', params)
+                const data = {name: "ResourcePacksInfo", params }
+                ds.emit("clientbound", data, { canceled: false })
+                ds.write("ResourcePacksInfo", params)
 
                 const len = ds.pendingUpstreamPackets.length
                 if (len > 0) {

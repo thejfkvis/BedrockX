@@ -12,7 +12,6 @@ const crypto = require('crypto')
 const steve = require("./skins/steve.json");
 
 const { v4 } = require('uuid')
-
 const pem = { format: 'pem', type: 'sec1' }
 const der = { format: 'der', type: 'spki' }
 
@@ -117,7 +116,7 @@ class Client extends Connection {
     _connect = async () => {
         this.connection.onConnected = () => {
             this.status = ClientStatus.Connecting
-            this.write('request_network_settings', { client_protocol: this.options.protocolVersion })
+            this.write("RequestNetworkSettings", { ClientNetworkVersion: this.options.protocolVersion })
         }
 
         this.connection.onCloseConnection = (reason) => {
@@ -174,11 +173,11 @@ class Client extends Connection {
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
         payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
 
-        this.write('login', {
-            protocol_version: this.options.protocolVersion,
-            tokens: {
-                identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
-                client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
+        this.write("Login", {
+            ClientNetworkVersion: this.options.protocolVersion,
+            ConnectionRequest: {
+                Identity: Buffer.from(JSON.stringify({ AuthenticationType: 0, Token: this.token }), 'utf8'),
+                Client: Buffer.from(JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } }), 'utf8')
             }
         })
     }
@@ -206,43 +205,46 @@ class Client extends Connection {
             this.emit('error', e)
             return
         }
+        const eventParams = des.data.params;
+        let disconnectParams;
 
+        if (des.data.name === "Disconnect") {
+            const message = eventParams.Messages?.value
+            disconnectParams = {
+                Reason: eventParams.Reason,
+                HideDisconnectReason: Boolean(eventParams.HideDisconnectReason ?? false),
+                Message: message?.Message ?? "",
+                FilteredMessage: message?.FilteredMessage ??  "",
+            }
+        }
         // Abstract some boilerplate before sending to listeners
         switch (des.data.name) {
-            case 'network_settings':
-                const algorithm = des.data.params.compression_algorithm
+            case "NetworkSettings":
+                const algorithm = des.data.params.CompressionAlgorithm;
                 this.compressionAlgorithm = algorithm === 'snappy' || algorithm === 1 ? 'snappy' : (algorithm === 'none' || algorithm === 65535 ? 'none' : 'deflate')
                 this.compressionHeader = this.compressionAlgorithm === 'snappy' ? 1 : (this.compressionAlgorithm === 'none' ? 255 : 0)
-                this.compressionThreshold = des.data.params.compression_threshold
+                this.compressionThreshold = des.data.params.CompressionThreshold
                 this.compressionReady = true
                 this.batch.updateCompressionSettings(this)
 
                 this.sendLogin()
                 break
-            case 'server_to_client_handshake':
-                this.write('client_to_server_handshake', {})
+            case "ServerToClientHandshake":
+                this.write("ClientToServerHandshake", {})
                 this.status = ClientStatus.Initializing
                 break
-            case 'disconnect': // Client kicked
-                this.emit('kick', des.data.params)
+            case "Disconnect": // Client kicked
+                this.emit("Kick", disconnectParams);
                 this.close()
                 break
-            case 'item_registry':
-                des.data.params.itemstates?.forEach(state => {
-                    if (state.name === 'minecraft:shield') {
-                        this.serializer.proto.setVariable('ShieldItemID', state.runtime_id)
-                        this.deserializer.proto.setVariable('ShieldItemID', state.runtime_id)
-                    }
-                })
-                break
-            case 'play_status':
+            case "PlayStatus":
                 if (this.status === ClientStatus.Authenticating) this.status = ClientStatus.Initializing
                 break
             default:
                 break
         }
 
-        this.emit(des.data.name, des.data.params)
+        this.emit(des.data.name, eventParams)
     }
 }
 

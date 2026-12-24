@@ -10,12 +10,16 @@ function createClient(options) {
 }
 
 async function connect(client) {
-    client.connect()
-
-    client.once('resource_packs_info', () => {
-        client.write('resource_pack_client_response', { response_status: 'completed', response_status_name: "resourcepackstackfinished", resourcepackids: [] })
-        client.write('request_chunk_radius', { chunk_radius: 16, max_radius: 8 })
+    client.once("ResourcePacksInfo", (p)=> {
+        client.write("ResourcePackClientResponse", {
+            Response: {
+                _variant: 3,
+                value: { ResponseType: "resourcepackstackfinished" }
+            }
+        })
+        client.write("RequestChunkRadius", { ChunkRadius: 16, MaxChunkRadius: 8 });
     })
+    client.connect()
 }
 
 module.exports = { createClient }

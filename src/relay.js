@@ -45,10 +45,12 @@ class RelayPlayer extends Player {
 
     readUpstream(packet) {
         if (this.status === 0) return
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
 
-        let des
+        let des, data
         try {
-            des = this.deserializer.parsePacketBuffer(packet)
+            data = this.parseBuffer(packet)
+            des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
             if (this.status !== 0) this.sendBuffer(packet)
             return
@@ -57,7 +59,7 @@ class RelayPlayer extends Player {
         const { name, params } = des.data
 
         if (name === "PlayStatus" && params.Status === 0) return;
-        this.emit('clientbound', des.data, des)
+        this.emit('clientbound', { TargetId: data.TargetId, Name: name, Params: params }, des)
 
         if (!des.canceled) {
             switch (name) {
@@ -86,20 +88,23 @@ class RelayPlayer extends Player {
     }
 
     readPacket(packet) {
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+
         if (!this.startRelaying) {
             super.readPacket(packet);
             return;
         }
 
-        let des
+        let des, data
         try {
-            des = this.deserializer.parsePacketBuffer(packet)
+            data = this.parseBuffer(packet);
+            des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
             if (this.upstream) this.upstream.sendBuffer(packet)
             return;
         }
 
-        this.emit('serverbound', des.data, des)
+        this.emit('serverbound', { SenderId: data.SenderId, Name: des.data.name, Params: des.data.params }, des)
         if (des.canceled) return
 
         if (!this.upstream) {
@@ -204,7 +209,7 @@ class Relay extends Server {
                 return
             }
 
-                client.once("ResourcePacksInfo", (params) => {
+            client.once("ResourcePacksInfo", (params) => {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer)
@@ -212,9 +217,9 @@ class Relay extends Server {
 
                 ds.upstream = client
 
-                const data = {name: "ResourcePacksInfo", params }
+                const data = { Name: "ResourcePacksInfo", TargetId: 0, Params: params }
                 ds.emit("clientbound", data, { canceled: false })
-                ds.write("ResourcePacksInfo", params)
+                ds.write("ResourcePacksInfo", params.Params, 0, 0)
 
                 const len = ds.pendingUpstreamPackets.length
                 if (len > 0) {

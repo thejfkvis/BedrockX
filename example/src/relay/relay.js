@@ -40,12 +40,12 @@ async function createRelay(destination) {
     relay.on("connect", (player) => {
         console.log("Player connected");
 
-        player.on("clientbound", ({ name }) => {
-            //console.log(name, "clientbound");
+        player.on("clientbound", ({ Name, Params, TargetId }) => {
+            //console.log(Name, Params, TargetId, "clientbound");
         });
 
-        player.on("serverbound", ({ name }) => {
-            //console.log(name, "serverbound");
+        player.on("serverbound", ({ Name, Params, SenderId }) => {
+            //console.log(Name, Params, SenderId, "serverbound");
         });
 
         player.on("error", (error) => {

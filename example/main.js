@@ -45,7 +45,7 @@ const conMode = 0;
 
             console.log(`--> Starting for ${realm.name}`)
             // Change to createRelay if you want to use a relay, otherwise, keep createInstance
-            createInstance(realm);
+            createRelay(realm);
             break;
         case 1:
             const WAPI = new WorldAPI()

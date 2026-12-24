@@ -73,13 +73,7 @@ class Player extends Connection {
 
         const identity = JSON.parse(String(tokens.Identity));
         let tokenData = {}
-        if (identity.Token) {
-            tokenData = JSON.parse(String(decode(String(identity.Token))[1]))
-        } else if (identity.Certificate) {
-            const chain = JSON.parse(identity.Certificate).chain ?? []
-            const last = chain.length ? JSON.parse(String(decode(String(chain[chain.length - 1]))[1])) : {}
-            tokenData = { ...last, ...last.extraData }
-        }
+        if (identity.Token) tokenData = JSON.parse(String(decode(String(identity.Token))[1]))
 
         if (!skinHeader?.x5u) throw new Error('Login token is missing x5u header, cannot derive shared secret')
 
@@ -108,7 +102,7 @@ class Player extends Connection {
         this.version = clientVer
 
         this.emit('login', { user: this.userData }) // emit events for user
-        
+
         if (skipHandshake) this.onHandshake()
     }
 
@@ -126,7 +120,7 @@ class Player extends Connection {
     /**
      * Disconnects a client
      */
-    disconnect(reason = 'Server closed', hide = false) {
+    disconnect(Message = 'Server closed', hide = false) {
         if (this.status === ClientStatus.Disconnected || this._disconnecting) return
 
         this._disconnecting = true
@@ -134,13 +128,11 @@ class Player extends Connection {
         try {
             this.write("Disconnect", {
                 Reason: 41,
-                Messages: {
-                    _variant: 0,
-                    value: { Message: reason, FilteredMessage: '' }
-                }
+                Messages: "DisconnectPacketMessages",
+                Message,
+                FilteredMessage: ''
             })
-        } catch (e) {
-        }
+        } catch (e) {}
 
         setTimeout(() => {
             this.close('kick')
@@ -166,9 +158,13 @@ class Player extends Connection {
     }
 
     readPacket(packet) {
+       if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+
         try {
-            var des = this.server.deserializer.parsePacketBuffer(packet) // eslint-disable-line
+            var data = this.parseBuffer(packet);
+            var des = this.server.deserializer.parsePacketBuffer(data.Buffer) // eslint-disable-line
         } catch (e) {
+            console.log(e)
             this.disconnect('Server error')
             return
         }
@@ -193,7 +189,7 @@ class Player extends Connection {
                 break
         }
 
-        this.emit(des.data.name, des.data.params)
+        this.emit(des.data.name, { SenderId: data.SenderId, Params: des.data.params })
     }
 }
 

@@ -91,7 +91,7 @@ class Connection extends EventEmitter {
     return Buffer.concat([header, payload])
   }
 
-  write(name, params, targetId, senderId) {
+  write(name, params, targetId = 0, senderId = 0) {
     if (!this.batch?.addEncodedPacket) return
 
     try {

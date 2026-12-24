@@ -1,5 +1,4 @@
 const fs = require("fs");
-const path = require("path")
 const { load } = require("./convert/load")
 const { toIR, checkRefs } = require("./convert/to-ir")
 const { normalize } = require("./convert/normalize")
@@ -45,7 +44,7 @@ function main() {
 
   const text = [ header, typeDecls.join("\n"), packetDecls ].filter(Boolean).join("\n\n") + "\n";
   try {
-    fs.mkdirSync(path.dirname(output), { recursive: true })
+    fs.mkdirSync(output.substring(0, output.lastIndexOf("/")), { recursive: true });
     fs.writeFileSync(output, text,"utf8");
   } catch(er) {
     console.error(`Fs Write error`, er)
@@ -55,7 +54,7 @@ function main() {
 
   const namesText = banner + "\n\n" + emitPacketNames(protocol.packets) + "\n"
   try {
-    fs.mkdirSync(path.dirname(namesOut), { recursive: true })
+    fs.mkdirSync(namesOut.split("/").slice(0, -1).join("/"), { recursive: true });
     fs.writeFileSync(namesOut, namesText, "utf8");
   } catch(er) {
     console.error(`Fs Write error`, er)

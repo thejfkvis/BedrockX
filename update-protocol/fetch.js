@@ -7,25 +7,30 @@ const cacheRoot = "updater/cache";
 
 function sortBranches(branches) {
   const candidates = []
+
   for (const branch of branches) {
     const match = /^r(\d+)_u(\d+)$/.exec(branch.name)
     if (!match) continue
+
     candidates.push({ name: branch.name, major: Number(match[1]), minor: Number(match[2]) })
   }
+
   candidates.sort((a, b) => b.major - a.major || b.minor - a.minor)
+
   return candidates.map(candidate => candidate.name);
 }
 
 async function latestBranch() {
   const response = await fetch(`https://api.github.com/repos/${repo}/branches?per_page=100`)
-
   if (!response.ok) throw new Error(response.status)
+
   const branches = await response.json();
   const candidates = sortBranches(branches)
 
   for (const branch of candidates) {
     const readmeResponse = await fetch(`https://raw.githubusercontent.com/${repo}/${branch}/README.md`)
     if (readmeResponse.status === 404) continue
+
     if (!readmeResponse.ok) throw new Error(readmeResponse.status)
 
     const readme = await readmeResponse.text()
@@ -60,9 +65,11 @@ function untar(buffer, outputDir) {
       const relative = slash >= 0 ? fullName.slice(slash + 1) : fullName;
       const target = `${outputDir}/${relative}`;
       const lastSlash = target.lastIndexOf("/")
+
       if (lastSlash > 0) {
         fs.mkdirSync(target.slice(0, lastSlash), { recursive: true})
-      } 
+      }
+
       fs.writeFileSync(target, buffer.slice(dataStart, dataEnd));
     }
 
@@ -72,12 +79,11 @@ function untar(buffer, outputDir) {
 
 async function download(branch) {
   const directory = `${cacheRoot}/${branch}`
-  if (fs.existsSync(directory)) {
-    return directory
-  }
+  if (fs.existsSync(directory)) return directory
+
   fs.mkdirSync(cacheRoot, { recursive: true })
+
   const response = await fetch(`https://codeload.github.com/${repo}/tar.gz/refs/heads/${branch}`);
-  
   if (!response.ok) throw new Error(response.status)
 
   const ziped = Buffer.from(await response.arrayBuffer());
@@ -97,6 +103,7 @@ function loadDirJSON(directory) {
     const parsed = JSON.parse(fs.readFileSync(`${directory}/${file}`, "utf8"))
     result[parsed.name || file.replace(/\.json$/, "")] = parsed
   }
+  
   return result;
 }
 

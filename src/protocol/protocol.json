@@ -95,24 +95,8 @@
         }
       ]
     ],
-    "ActorRuntimeID": [
-      "container",
-      [
-        {
-          "name": "ActorRuntimeID",
-          "type": "varint64"
-        }
-      ]
-    ],
-    "ActorUniqueID": [
-      "container",
-      [
-        {
-          "name": "ActorUniqueID",
-          "type": "zigzag64"
-        }
-      ]
-    ],
+    "ActorRuntimeID": "varint64",
+    "ActorUniqueID": "zigzag64",
     "AdventureSettings": [
       "container",
       [
@@ -8508,15 +8492,7 @@
         }
       ]
     ],
-    "ScoreboardId": [
-      "container",
-      [
-        {
-          "name": "ScoreboardId",
-          "type": "zigzag64"
-        }
-      ]
-    ],
+    "ScoreboardId": "zigzag64",
     "ScoreboardIdentityPacketInfo": [
       "container",
       [
@@ -8975,15 +8951,7 @@
         }
       ]
     ],
-    "ServerSoundHandle": [
-      "container",
-      [
-        {
-          "name": "ServerSoundHandle",
-          "type": "lu64"
-        }
-      ]
-    ],
+    "ServerSoundHandle": "lu64",
     "ServerWaypointPayload": [
       "container",
       [

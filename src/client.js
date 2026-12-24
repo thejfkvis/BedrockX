@@ -176,8 +176,8 @@ class Client extends Connection {
         this.write("Login", {
             ClientNetworkVersion: this.options.protocolVersion,
             ConnectionRequest: {
-                Identity: Buffer.from(JSON.stringify({ AuthenticationType: 0, Token: this.token }), 'utf8'),
-                Client: Buffer.from(JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } }), 'utf8')
+                Identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
+                Client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
             }
         })
     }
@@ -217,6 +217,7 @@ class Client extends Connection {
                 FilteredMessage: message?.FilteredMessage ??  "",
             }
         }
+
         // Abstract some boilerplate before sending to listeners
         switch (des.data.name) {
             case "NetworkSettings":

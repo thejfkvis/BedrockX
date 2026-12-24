@@ -17,8 +17,10 @@ async function connect(client) {
                 value: { ResponseType: "resourcepackstackfinished" }
             }
         })
+
         client.write("RequestChunkRadius", { ChunkRadius: 16, MaxChunkRadius: 8 });
     })
+    
     client.connect()
 }
 

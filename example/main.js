@@ -83,7 +83,7 @@ const conMode = 0;
 
             console.log(`--> Starting for ${server.name}`)
             // Change to createServerRelay if you want to use a relay otherwise, keep createServerInstance
-            createRelay(server.destination)
+            createInstance(server.destination)
             break;
         }
         case 3: {

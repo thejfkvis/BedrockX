@@ -65,7 +65,9 @@ async function createInstance(destination) {
     instance.on("StartGame", () => {
         console.log("Spawned");
     });
-
+    instance.on("Text", async (p) => {
+        console.log(p)
+    })
     instance.on("error", (error) => {
         console.log(error);
     });
@@ -73,7 +75,6 @@ async function createInstance(destination) {
     instance.on("close", async () => {
         await releaseDestination();
     });
-
     return instance;
 }
 

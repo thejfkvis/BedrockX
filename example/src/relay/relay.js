@@ -1,5 +1,5 @@
 const { Authflow, Titles } = require("prismarine-auth");
-const { Relay } = require("../../../index");
+const { Relay } = require("../../../");
 const { getDestination } = require("../common/util");
 const version = require("../../../src/protocol/version.json");
 

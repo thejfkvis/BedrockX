@@ -3,7 +3,7 @@ import type { AnyPacket, PacketOf } from "./packets";
 
 type Listener<T> = (data: T, info?: PacketEventInfo) => void;
 type EventEmitter<E> = {
-  on<K extends keyof E>(event: K, listener: (data: { TargetId: Number, Params: E[K] }) => void): void;
+  on<K extends keyof E>(event: K, listener: (data: E[K]) => void): void;
   emit<K extends keyof E>(event: K, data: E[K]): void;
 };
 
@@ -12,10 +12,13 @@ type PacketEventInfo = {
   canceled?: boolean;
   modified?: boolean;
 };
+type PacketEvent<N extends PacketName, Extra> = {
+  [K in N]: { Name: K, Params: PacketOf<K> } & Extra
+}[N];
 
 export type PlayerEvents = {
-  clientbound: AnyPacket;
-  serverbound: AnyPacket;
+  clientbound: PacketEvent<PacketName, { TargetId: number }>
+  serverbound: PacketEvent<PacketName, { SenderId: number }>;
 };
 
 type WritePacket = {

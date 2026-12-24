@@ -12,10 +12,8 @@ function createClient(options) {
 async function connect(client) {
     client.once("ResourcePacksInfo", (p)=> {
         client.write("ResourcePackClientResponse", {
-            Response: {
-                _variant: 3,
-                value: { ResponseType: "resourcepackstackfinished" }
-            }
+            Response: "ResourcePackStackFinished",
+            ResponseType: "ResourcePackStackFinished"
         })
 
         client.write("RequestChunkRadius", { ChunkRadius: 16, MaxChunkRadius: 8 });

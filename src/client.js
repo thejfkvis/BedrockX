@@ -205,6 +205,7 @@ class Client extends Connection {
             this.emit('error', e)
             return
         }
+
         const eventParams = des.data.params;
         let disconnectParams;
 

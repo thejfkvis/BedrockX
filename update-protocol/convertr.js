@@ -27,23 +27,26 @@ const primitiveMap = {
 const nativeTypes = [
   "varint64", "zigzag32", "zigzag64", "beargb", "uuid", "byterot",
   "bitflags", "restBuffer", "encapsulated", "nbt", "lnbt", "nbtLoop",
-  "enum_size_based_on_values_len", "MapInfo",
+  "enum_size_based_on_values_len", "MapInfo", "stringEnum"
 ]
 
-//overwrites
 const packetFieldOverrides = {
-  connectionrequest: ["encapsulated",
-    {
-      lengthType: "varint",
-      type: [
-        "container",
-        [
-          { name: "Identity", type: ["buffer", { countType: "lu32" }] },
-          { name: "Client", type: ["buffer", { countType: "lu32" }] },
-        ],
-      ],
-    },
-  ]
+  connectionrequest: ["encapsulated", {
+    lengthType: "varint",
+    type: "ConnectionRequest"
+  }]
+}
+
+const extraTypes = {
+  ConnectionRequest: ["container", [
+    { name: "Identity", type: ["buffer", { countType: "lu32" }] },
+    { name: "Client", type: ["buffer", { countType: "lu32" }] }
+  ]]
+}
+
+const typeOverrides = {
+  MceUUID: "uuid",
+  MceColor: "li32"
 }
 
 function normName(name) {
@@ -54,11 +57,92 @@ function packetName(name) {
   return normName(name.endsWith("Packet") ? name.slice(0, -6) : name)
 }
 
-function getType(type, ctx) {
+function variantLabel(typeName) {
+  if (typeName === null || typeName === undefined) return "None"
+  if (typeof typeName !== "string") return "Variant"
+
+  const segment = typeName.includes("::") ? typeName.slice(typeName.lastIndexOf("::") + 2) : typeName
+  return normName(segment) || "None"
+}
+
+function uniqueLabels(cases) {
+  const used = new Set()
+
+  return cases.map((caseType, index) => {
+    let label = variantLabel(caseType)
+
+    if (used.has(label)) {
+      const full = normName(caseType) || label
+      label = used.has(full) ? `${full}${index}` : full
+    }
+
+    used.add(label)
+    return label
+  })
+}
+
+function isSwitchType(type) {
+  return Boolean(type && typeof type === "object" && type.switch)
+}
+
+function collectCaseFieldNames(caseType, ctx, target) {
+  if (typeof caseType !== "string") return
+
+  const definition = ctx.typeDocs[caseType]
+  if (!definition || !Array.isArray(definition.fields)) return
+
+  for (const field of definition.fields) target.add(normName(field.name))
+}
+
+function pickDiscriminatorName(preferred, cases, ctx, taken) {
+  const blocked = new Set(taken)
+  for (const caseType of cases) collectCaseFieldNames(caseType, ctx, blocked)
+
+  let name = preferred
+  if (blocked.has(name)) name = `${preferred}Type`
+  let suffix = 2
+  while (blocked.has(name)) name = `${preferred}Type${suffix++}`
+
+  taken.add(name)
+  return name
+}
+
+function resolveCaseType(caseType, ctx, taken) {
+  if (caseType === null || caseType === undefined) return "void"
+
+  if (typeof caseType === "string") {
+    const definition = ctx.typeDocs[caseType]
+    if (definition && Array.isArray(definition.fields) && definition.fields.length === 0) return "void"
+  }
+
+  return getType(caseType, ctx, taken)
+}
+
+function buildSwitchFields(type, ctx, preferredName, taken) {
+  const discriminatorType = getType(type.switch, ctx, taken)
+  const cases = type.cases || []
+  const labels = uniqueLabels(cases)
+  const discriminatorName = pickDiscriminatorName(preferredName, cases, ctx, taken)
+
+  const mappings = {}
+  const fields = {}
+
+  cases.forEach((caseType, index) => {
+    mappings[String(index)] = labels[index]
+    fields[labels[index]] = resolveCaseType(caseType, ctx, taken)
+  })
+
+  return [
+    { name: discriminatorName, type: ["mapper", { type: discriminatorType, mappings }] },
+    { anon: true, type: ["switch", { compareTo: discriminatorName, fields }] }
+  ]
+}
+
+function getType(type, ctx, taken = new Set()) {
   switch (typeof type) {
-    case "string":
+    case "string": {
       const primitive = primitiveMap[type]
-      if (primitive) return primitive;
+      if (primitive) return primitive
 
       const bitsetMatch = /^brstd::bitset<(\d+)>$/.exec(type)
       if (bitsetMatch) {
@@ -66,84 +150,57 @@ function getType(type, ctx) {
         return ["array", { count: Math.ceil(bits / 8), type: "u8" }]
       }
 
-      if (ctx.typeMap[type]) return ctx.typeMap[type];
+      if (ctx.typeMap[type]) return ctx.typeMap[type]
 
       const normalized = normName(type)
-      if (ctx.typeNormMap[normalized]) return ctx.typeNormMap[normalized];
+      if (ctx.typeNormMap[normalized]) return ctx.typeNormMap[normalized]
 
       if (type.endsWith("PacketPayload")) {
         const base = type.slice(0, -7)
 
         const packet = ctx.mapPackets[base] || ctx.mapPackets[normName(base)]
-        if (packet) return ["container", convertFields(packet.fields || [], ctx)];
+        if (packet) return ["container", convertFields(packet.fields || [], ctx)]
       }
 
-      if (ctx.enumMap[type] || ctx.enumNormMap[normalized]) return "varint";
+      if (ctx.enumMap[type] || ctx.enumNormMap[normalized]) return "varint"
 
-      console.warn("\nUnresoved type: ", type)
-
-      return "void";
-    case "object":
+      console.warn("\nUnresolved type: ", type)
+      return "void"
+    }
+    case "object": {
       if (type.switch) {
-        const discriminator = getType(type.switch, ctx)
-        const fields = {};
-        const cases = type.cases || [];
-
-        cases.forEach((caseType, index) => {
-          fields[String(index)] = caseType === null ? "void" : getType(caseType, ctx)
-        })
-
-        return ["container", [
-          { name: "_variant", type: discriminator },
-          { name: "value", type: ["switch", { compareTo: "_variant", fields }] },
-        ]]
-      }
-
-      if (type.map) {
-        const inner = type.map
-        const keyType = getType(inner.key, ctx)
-        const valueType = getType(inner.value, ctx)
-        const countType = inner.countType ? getType(inner.countType, ctx) : "varint";
-
-        return ["array", {
-          countType, type: ["container", [
-            { name: "key", type: keyType },
-            { name: "value", type: valueType },
-          ]],
-        }]
+        const preferred = ctx.hintName ? `${ctx.hintName}Type` : "VariantType"
+        return ["container", buildSwitchFields(type, ctx, preferred, taken)]
       }
 
       if (type.key !== undefined && type.value !== undefined) {
-        const countType = type.countType ? getType(type.countType, ctx) : "varint"
-        const keyType = getType(type.key, ctx)
-        const valueType = getType(type.value, ctx)
+        const countType = type.countType ? getType(type.countType, ctx, taken) : "varint"
+        const keyType = getType(type.key, ctx, taken)
+        const valueType = getType(type.value, ctx, taken)
 
         return ["array", {
           countType, type: ["container", [
             { name: "key", type: keyType },
-            { name: "value", type: valueType },
-          ]],
+            { name: "value", type: valueType }
+          ]]
         }]
       }
 
-      if (type.container) return ["container", convertFields(type.fields || [], ctx)];
-
       if (type.type !== undefined && type.repeat !== undefined) {
-        const elementType = getType(type.type, ctx)
+        const elementType = getType(type.type, ctx, taken)
 
-        if (typeof type.repeat === "number") {
-          return ["array", { count: type.repeat, type: elementType }]
-        }
+        if (typeof type.repeat === "number") return ["array", { count: type.repeat, type: elementType }]
 
-        const countType = primitiveMap[type.repeat] || getType(type.repeat, ctx)
+        const countType = primitiveMap[type.repeat] || getType(type.repeat, ctx, taken)
 
         return ["array", { countType, type: elementType }]
       }
 
-      if (type.type !== undefined) return getType(type.type, ctx)
+      if (type.type !== undefined) return getType(type.type, ctx, taken)
 
       console.warn("unhandled type object:", JSON.stringify(type).slice(0, 200))
       return "void"
+    }
     case "undefined":
       return "void"
   }
@@ -151,161 +208,208 @@ function getType(type, ctx) {
   return normName(type)
 }
 
-function convertField(field, ctx) {
-  const name = normName(field.name)
-  const fieldKey = String(field.name).toLowerCase()
+function applyRepeat(resolved, field, ctx, taken) {
+  if (field.repeat === undefined) return resolved
+  if (typeof field.repeat === "number") return ["array", { count: field.repeat, type: resolved }]
 
-  const override = packetFieldOverrides[fieldKey]
-  if (override) {
-    console.log("override fired:", field.name, "->", override[0])
-    return { name, type: override }
+  const countType = primitiveMap[field.repeat] || getType(field.repeat, ctx, taken)
+
+  return ["array", { countType, type: resolved }]
+}
+
+function buildEnumMappings(field, definition) {
+  if (!definition.values?.length) throw new Error(`Enum has no values: ${field.enum}`)
+
+  return Object.fromEntries(definition.values.map(value => [String(value.value), value.name]))
+}
+
+function getEnumType(enumName, wireType, mappings, ctx) {
+  const cacheKey = `${enumName}|${JSON.stringify(wireType)}|${JSON.stringify(mappings)}`
+  if (ctx.enumTypeCache[cacheKey]) return ctx.enumTypeCache[cacheKey]
+
+  const base = `${enumName}${wireType === "string" ? "StringEnum" : "Enum"}`
+  let name = base
+  let suffix = 2
+  while (ctx.usedTypeNames.has(name)) name = `${base}${suffix++}`
+
+  ctx.usedTypeNames.add(name)
+  ctx.enumTypeCache[cacheKey] = name
+  ctx.types[name] = wireType === "string" ? ["stringEnum", { type: wireType, mappings }] : ["mapper", { type: wireType, mappings }]
+
+  return name
+}
+
+function findFieldOverride(name) {
+  const lower = name.toLowerCase()
+
+  let match = packetFieldOverrides[lower]
+  if (match) return match
+
+  let matchedKey = ""
+  for (const key of Object.keys(packetFieldOverrides)) {
+    if (key.length > matchedKey.length && lower.includes(key)) matchedKey = key
   }
 
-  let resolved = getType(field.type, ctx)
+  return matchedKey ? packetFieldOverrides[matchedKey] : undefined
+}
+
+function convertField(field, ctx, taken) {
+  const name = normName(field.name)
+  const override = findFieldOverride(name)
+
+  if (override) return [{ name, type: override }]
+
+  if (isSwitchType(field.type)) {
+    if (field.repeat === undefined && !field.optional) return buildSwitchFields(field.type, ctx, name, taken)
+
+    const elementTaken = new Set()
+    let resolved = ["container", buildSwitchFields(field.type, ctx, `${name}Type`, elementTaken)]
+
+    resolved = applyRepeat(resolved, field, ctx, taken)
+    if (field.optional) resolved = ["option", resolved]
+
+    return [{ name, type: resolved }]
+  }
+
+  let resolved = getType(field.type, ctx, taken)
 
   if (field.enum) {
     const enumName = normName(field.enum)
     const definition = ctx.enumDefinitions[enumName]
     if (!definition?.values) throw new Error(`Enum definition not found for ${field.enum}`)
 
-    resolved = ["mapper", {
-      type: resolved,
-      mappings: Object.fromEntries(definition.values.map(value => [String(value.value), value.name])),
-    }]
+    resolved = getEnumType(enumName, resolved, buildEnumMappings(field, definition), ctx)
   }
 
-  if (field.repeat !== undefined) {
-    switch (typeof field.repeat) {
-      case "number":
-        resolved = ["array", { count: field.repeat, type: resolved }]
-        break;
-      case "string":
-        const countType = primitiveMap[field.repeat] || getType(field.repeat, ctx)
+  resolved = applyRepeat(resolved, field, ctx, taken)
+  if (field.optional) resolved = ["option", resolved]
 
-        resolved = ["array", { countType, type: resolved }]
-        break;
-      case "object":
-        if (field.repeat === null) break;
-
-        const spec = {}
-
-        if (field.repeat.count !== undefined) spec.count = field.repeat.count
-
-        if (field.repeat.countType !== undefined) {
-          spec.countType = primitiveMap[field.repeat.countType] || getType(field.repeat.countType, ctx)
-        }
-
-        resolved = ["array", { ...spec, type: resolved }]
-        break;
-    }
-  }
-
-  if (field.count !== undefined) {
-    switch (typeof field.count) {
-      case "number":
-        resolved = ["array", { count: field.count, type: resolved }]
-        break;
-      case "string":
-        const countType = primitiveMap[field.count] || getType(field.count, ctx)
-        resolved = ["array", { countType, type: resolved }]
-        break
-    }
-  }
-
-  if (field.optional) resolved = ["option", resolved];
-
-  return { name, type: resolved };
+  return [{ name, type: resolved }]
 }
 
 function convertFields(fields, ctx) {
-  return fields.map(field => convertField(field, ctx));
+  const taken = new Set()
+  const result = []
+
+  for (const field of fields) {
+    for (const entry of convertField(field, ctx, taken)) {
+      if (entry.name) taken.add(entry.name)
+
+      result.push(entry)
+    }
+  }
+
+  return result
 }
 
 function convert(docs) {
-  const typeMap = {};
-  const typeNormMap = {};
-  const enumMap = {};
-  const enumNormMap = {};
-  const enumDefinitions = {};
-  const mapPackets = {};
+  const typeMap = {}
+  const typeNormMap = {}
+  const enumMap = {}
+  const enumNormMap = {}
+  const enumDefinitions = {}
+  const mapPackets = {}
+
+  const packetKeys = new Set(Object.keys(docs.packets).map(name => packetName(name)))
+  const usedTypeNames = new Set([
+    "string", "ByteArray",
+    ...Object.keys(extraTypes),
+    ...nativeTypes,
+    ...packetKeys
+  ])
 
   for (const name of Object.keys(docs.types)) {
     const norm = normName(name)
-    typeMap[name] = norm
-    typeNormMap[norm] = norm;
+    let key = norm
+
+    if (packetKeys.has(key)) {
+      const base = `${key}Data`
+      key = base
+      let suffix = 2
+      while (usedTypeNames.has(key)) key = `${base}${suffix++}`
+    }
+
+    usedTypeNames.add(key)
+    typeMap[name] = key
+    typeNormMap[norm] = key
   }
 
   for (const name of Object.keys(docs.enums)) {
     const norm = normName(name)
     enumMap[name] = norm
-    enumNormMap[norm] = norm;
+    enumNormMap[norm] = norm
     enumDefinitions[norm] = docs.enums[name]
   }
 
   for (const [name, definition] of Object.entries(docs.packets)) {
     mapPackets[name] = definition
-    mapPackets[normName(name)] = definition;
+    mapPackets[normName(name)] = definition
   }
-
-  const ctx = { typeMap, typeNormMap, enumMap, enumNormMap, enumDefinitions, mapPackets, packetName: undefined }
 
   const types = {
     string: ["pstring", { countType: "varint" }],
     ByteArray: ["buffer", { countType: "varint" }],
+    ...extraTypes
   }
 
-  for (const name of nativeTypes) {
-    types[name] = "native"
+  for (const name of nativeTypes) types[name] = "native"
+
+  const ctx = {
+    typeMap, typeNormMap, enumMap, enumNormMap, enumDefinitions, mapPackets,
+    typeDocs: docs.types,
+    hintName: undefined,
+    types,
+    enumTypeCache: {},
+    usedTypeNames
   }
 
   for (const name of Object.keys(docs.types)) {
-    const key = typeMap[name];
-    const definition = docs.types[name];
+    const key = typeMap[name]
+    const definition = docs.types[name]
+    ctx.hintName = key
 
-    if (Array.isArray(definition.fields)) {
-      const fields = convertFields(definition.fields, ctx)
-
-      if (fields.length === 1 && fields[0].name === key) {
-        types[key] = fields[0].type;
-      } else {
-        for (const field of fields) {
-          if (field.name === key && field.type === key) field.type = "restBuffer"
-        }
-        
-        types[key] = ["container", fields]
-      }
-    } else if (Array.isArray(definition.bits)) {
-      types[key] = ["bitflags", { type: "varint64", big: true, flags: definition.bits }]
-    } else if (typeof definition.type === "string") {
-      types[key] = getType(definition.type, ctx)
-    } else if (definition.type && typeof definition.type === "object") {
-      types[key] = getType(definition.type, ctx)
-    } else {
-      console.warn("unhandled type definition:", name, JSON.stringify(definition).slice(0, 200))
-      types[key] = "void"
+    if (typeOverrides[key]) {
+      types[key] = typeOverrides[key]
+      continue
     }
 
-    //console.log(`Build ${name}`)
+    if (!Array.isArray(definition.fields)) {
+      console.warn("unhandled type definition:", name, JSON.stringify(definition).slice(0, 200))
+      types[key] = "void"
+      continue
+    }
+
+    const fields = convertFields(definition.fields, ctx)
+
+    if (fields.length === 1 && fields[0].name === key) {
+      types[key] = fields[0].type
+    } else {
+      for (const field of fields) {
+        if (field.name === key && field.type === key) field.type = "restBuffer"
+      }
+
+      types[key] = ["container", fields]
+    }
   }
 
-  const mappings = {};
-  const switchField = {};
+  const mappings = {}
+  const switchField = {}
 
   for (const [name, definition] of Object.entries(docs.packets)) {
     const packetType = packetName(name)
-    ctx.packetName = packetType
+    ctx.hintName = undefined
     types[packetType] = ["container", convertFields(definition.fields || [], ctx)]
     mappings[definition.id] = packetType
     switchField[packetType] = packetType
   }
 
-  ctx.packetName = undefined;
+  ctx.hintName = undefined
   types.mcpe_packet = ["container", [
     { name: "name", type: ["mapper", { type: "varint", mappings }] },
-    { name: "params", type: ["switch", { compareTo: "name", fields: switchField }] },
+    { name: "params", type: ["switch", { compareTo: "name", fields: switchField }] }
   ]]
 
-  return { types };
+  return { types }
 }
 
 module.exports = { convert }

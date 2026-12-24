@@ -61,10 +61,22 @@ function expandFields(fields, registry) {
   return variants
 }
 
-function branchList(node, registry) {
+function branchList(node, registry, seen) {
+  if (!node) return [[]];
   if (node.kind === "void") return [[]];
-  if (node.kind === "container") return expandFields(node.fields, registry)
-  return [[{ name: "_anon", type: expand(node, registry) }]]
+  if (node.kind === "container") return expandFields(node.fields, registry);
+  if (node.kind === "union") return node.parts.flatMap(p => branchList(p, registry, seen));
+  if (node.kind === "named") {
+    const names = seen || new Set();
+    if (names.has(node.name)) return [[{ name: "_anon", type: expand(node, registry) }]];
+    const next = new Set(names);
+    next.add(node.name);
+    const target = registry.getIR(node.name);
+    if (target && target.kind !== "primitive" && target.kind !== "native" && target.kind !== "literal") {
+      return branchList(target, registry, next);
+    }
+  }
+  return [[{ name: "_anon", type: expand(node, registry) }]];
 }
 
 function anonVariants(f, registry) {

@@ -1,6 +1,6 @@
 const { typeIdent } = require("../util/names")
 const { emitType } = require("./emit-type")
-const { union } = require("../util/ts-types")
+const { union, mergeFields } = require("../util/ts-types")
 
 function emitPackets(packets, registry) {
   const byDir = { toServer: [], toClient: [] }
@@ -13,7 +13,8 @@ function emitPackets(packets, registry) {
     const iface = "Packet" + typeIdent(p.shortName)
     const variants = p.irVariants || [[]]
     lines.push(render(iface, variants, registry))
-    byDir[p.direction].push({ iface, short: p.shortName })
+    if (p.direction === "toServer" || p.direction === "both") byDir.toServer.push({ iface, short: p.shortName })
+    if (p.direction === "toClient" || p.direction === "both") byDir.toClient.push({ iface, short: p.shortName })
   }
 
   lines.push("")
@@ -40,31 +41,31 @@ function emitPackets(packets, registry) {
   return lines.join("\n");
 }
 
+function renderFields(fields, registry) {
+  const merged = mergeFields(fields.map(f => ({ name: f.name, type: emitType(f.type, registry) })))
+  return merged.map(f => "  " + f.name + ": " + f.type + ";")
+}
+
 function render(name, variants, registry) {
   if (variants.length === 1) {
-    const body = variants[0].map(f => "  " + f.name + ": " + emitType(f.type, registry) + ";")
+    const body = renderFields(variants[0], registry)
     return "export interface " + name + " {\n" + body.join("\n") + "\n}"
   }
 
   const parts = variants.map(fs => {
-    const body = fs.map(f => "  " + f.name + ": " + emitType(f.type, registry) + ";")
+    const body = renderFields(fs, registry)
     return "{\n" + body.join("\n") + "\n}"
   })
   
   return "export type " + name + " = " + union(parts) + ";"
 }
+
 function emitPacketNames(packets) {
-  const server = packets.filter(p => p.direction === "toServer").map(p => JSON.stringify(p.shortName))
-  const client = packets.filter(p => p.direction === "toClient").map(p => JSON.stringify(p.shortName))
+  const names = packets.map(p => JSON.stringify(p.shortName))
 
   const lines = []
-  lines.push("export type ServerBoundPacketName =")
-  lines.push(server.length ? "  | " + server.join("\n  | ") : "  never")
-  lines.push("")
-  lines.push("export type ClientBoundPacketName =")
-  lines.push(client.length ? "  | " + client.join("\n  | ") : "  never")
-  lines.push("")
-  lines.push("export type PacketName = ServerBoundPacketName | ClientBoundPacketName")
+  lines.push("export type PacketName =")
+  lines.push(names.length ? "  | " + names.join("\n  | ") : "  never")
 
   return lines.join("\n")
 }

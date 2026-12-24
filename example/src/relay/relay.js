@@ -25,8 +25,8 @@ async function createRelay(destination) {
         version: destinationData.version ?? "1.26.70",
         authflow,
         motd: {
-            motd: "Twillight Proxy",
-            levelName: "Twillight Proxy again",
+            motd: "BedrockX",
+            levelName: "BedrockX",
         },
         omitParseErrors: false,
         protocolVersion: destinationData.protocolVersion ?? 2259,

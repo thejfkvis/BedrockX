@@ -46,7 +46,9 @@ function fromTuple(t, registry) {
     case "pstring": return ir.pstring(body.countType, body.encoding)
     case "buffer": return ir.buffer(body.countType)
     case "switch": return fromSwitch(body, registry)
-    case "mapper": return ir.mapper(body.type, body.mappings)
+    case "stringEnum":
+    case "mapper": 
+    return ir.mapper(body.type, body.mappings)
     case "option": return ir.option(convert(body, registry))
     case "bitflags": return ir.bitflags(body.type, normFlags(body.flags), body.big)
     case "bitfield": return ir.bitfield(normBitfield(body))

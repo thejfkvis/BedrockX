@@ -136,6 +136,45 @@ SizeOf.byterot = ['context', (value, buffer, offset) => {
 }]
 
 /**
+ * String enum mapper.
+ * Mappings use numeric enum values as keys and enum names as values.
+ * On the wire, the string is the lowercase enum name.
+ */
+function stringEnumByWire (mappings) {
+  const byWire = {}
+  for (const key of Object.keys(mappings)) {
+    const name = String(mappings[key])
+    byWire[name.toLowerCase()] = name
+  }
+  return byWire
+}
+
+Read.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const byWire = JSON.stringify(stringEnumByWire(mappings))
+  return compiler.wrapCode(`
+const { value, size } = ${compiler.callType(type)}
+const mapped = ${byWire}[value.toLowerCase()]
+return { value: mapped !== undefined ? mapped : value, size }
+`.trim())
+}]
+Write.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const keys = JSON.stringify(mappings)
+  return compiler.wrapCode(`
+const key = Object.prototype.hasOwnProperty.call(${keys}, String(value)) ? ${keys}[String(value)] : value
+const label = String(key).toLowerCase()
+return ${compiler.callType('label', type)}
+`.trim())
+}]
+SizeOf.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const keys = JSON.stringify(mappings)
+  return compiler.wrapCode(`
+const key = Object.prototype.hasOwnProperty.call(${keys}, String(value)) ? ${keys}[String(value)] : value
+const label = String(key).toLowerCase()
+return ${compiler.callType('label', type)}
+`.trim())
+}]
+
+/**
  * NBT
  */
 Read.nbt = ['native', minecraft.nbt[0]]

@@ -43,7 +43,7 @@ function main() {
   const packetDecls = emitPackets(protocol.packets, registry)
   const header = [banner, "export type UUID = string", "export interface NBT { [k: string]: unknown }", "export interface MapInfo { [k: string]: unknown }"].join("\n")
 
-  const text = [ header, typeDecls.join("\n"), packetDecls, "export type ServerBoundPacketName = keyof ServerBoundPacketParams\nexport type ClientBoundPacketName = keyof ClientBoundPacketParams"].filter(Boolean).join("\n\n") + "\n";
+  const text = [ header, typeDecls.join("\n"), packetDecls ].filter(Boolean).join("\n\n") + "\n";
   try {
     fs.mkdirSync(path.dirname(output), { recursive: true })
     fs.writeFileSync(output, text,"utf8");

@@ -3,6 +3,7 @@ process.env.DEBUG = "bedrockx";
 const { Authflow, Titles } = require("prismarine-auth");
 const { Relay } = require("../../../");
 const { getDestination } = require("../common/util");
+const { v4fast } = require("uuid-1345");
 
 const version = require("../../../src/protocol/version.json");
 
@@ -38,7 +39,10 @@ async function createRelay(destination) {
         compressionLevel: 7,
         compressionThreshold: 512,
         transport: "NETHERNET",
-        destination: destinationData
+        destination: destinationData,
+        skinData: {
+            DeviceID: v4fast().replace(/-/g, '')
+        }
     });
 
     relay.on("connect", (player) => {

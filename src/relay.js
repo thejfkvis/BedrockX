@@ -6,12 +6,11 @@ const { BDSSignaling } = require('./bds/signaling')
 const os = require('os')
 const debug = require('debug')('bedrockx')
 
-const TRANSFER_WINDOW_MS = 60000
-
 function lanAddress() {
     const lan = Object.values(os.networkInterfaces()).flat()
         .filter(i => i && i.family === 'IPv4' && !i.internal)
         .map(i => i.address)
+
     return lan.find(a => a.startsWith('192.168.')) || lan[0]
 }
 
@@ -20,8 +19,7 @@ async function resolveServer(host, port) {
         try {
             await new BDSSignaling({ baseUrl: `${scheme}://${host}:${port}`, timeout: 8000 }).connect()
             return { transport: 'NETHERNET_BDS', host, port, scheme }
-        } catch (e) {
-        }
+        } catch (e) {}
     }
     return { transport: 'NETHERNET_BDS', host, port, scheme: 'http' }
 }
@@ -193,7 +191,7 @@ class Relay extends Server {
         const host = String(params.server_address)
         const port = params.port
         if (!(host === own.host && port === own.port)) {
-            this.transfers.set(id, { host, port, expires: Date.now() + TRANSFER_WINDOW_MS })
+            this.transfers.set(id, { host, port, expires: Date.now() + 60000 })
         }
 
         player.transferring = true

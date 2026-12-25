@@ -52,6 +52,7 @@ function fromTuple(t, registry) {
     case "option": return ir.option(convert(body, registry))
     case "bitflags": return ir.bitflags(body.type, normFlags(body.flags), body.big)
     case "bitfield": return ir.bitfield(normBitfield(body))
+    case "encapsulatedBounded":
     case "encapsulated": return ir.encapsulated(body.lengthType, convert(body.type, registry))
     default: throw new Error("unknown tag: " + tag)
   }

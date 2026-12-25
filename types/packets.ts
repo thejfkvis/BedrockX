@@ -8,9 +8,19 @@ export interface MapInfo { [k: string]: unknown }
 
 export type ProtocolString = string;
 export type ByteArray = Uint8Array;
+export type ShortString = string;
 export type ConnectionRequest = {
   Identity: Uint8Array;
   Client: Uint8Array;
+};
+export type UserData = {
+  HasData: "false" | "true";
+  Data: {
+  Version: number;
+  NBT: NBT;
+};
+  CanPlace: ShortString[];
+  CanDestroy: ShortString[];
 };
 export type ActorDataBoundingBoxComponent = number[];
 export type ActorDataFlagComponent = number[];
@@ -452,7 +462,7 @@ export type CerealizerNetworkItemInstanceDescriptorSerializedData = {
   StackSize: number;
   AuxValue: number;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 };
 export type CerealizerNetworkItemStackDescriptorSerializedData = {
   Id: number;
@@ -460,7 +470,7 @@ export type CerealizerNetworkItemStackDescriptorSerializedData = {
   AuxValue: number;
   NetIdVariant: number | undefined;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 };
 export type CerealizerRecipeIngredientSerializedData = {
   Descriptor: {
@@ -1515,7 +1525,7 @@ export type ItemStackRequestCerealNetworkItemInstanceDescriptorData = {
   DescriptorType: ItemStackRequestCerealItemDescriptorTypeEnum;
   StackSize: number;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 } | {
   ItemDescriptor: "ItemNameDescriptorData";
   DescriptorType: ItemStackRequestCerealItemDescriptorTypeEnum;
@@ -1523,7 +1533,7 @@ export type ItemStackRequestCerealNetworkItemInstanceDescriptorData = {
   AuxValue: number;
   StackSize: number;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 } | {
   ItemDescriptor: "MolangItemDescriptorData";
   DescriptorType: ItemStackRequestCerealItemDescriptorTypeEnum;
@@ -1531,14 +1541,14 @@ export type ItemStackRequestCerealNetworkItemInstanceDescriptorData = {
   MolangVersion: MolangVersionEnum;
   StackSize: number;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 } | {
   ItemDescriptor: "ItemTagDescriptorData";
   DescriptorType: ItemStackRequestCerealItemDescriptorTypeEnum;
   ItemTag: ProtocolString;
   StackSize: number;
   BlockRuntimeId: number;
-  UserDataBuffer: ProtocolString;
+  UserDataBuffer: UserData;
 };
 export type ItemStackRequestCerealRecipeIngredientData = {
   ItemDescriptor: "EmptyItemDescriptorData";

@@ -71,6 +71,54 @@ SizeOf.encapsulated = ['parametrizable', (compiler, { lengthType, type }) => {
 `.trim())
 }]
 
+// For Shield
+Read.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  return compiler.wrapCode(`
+  const payloadSize = ${compiler.callType(lengthType, 'offset')}
+  if (payloadSize.value === 0) {
+    return { value: undefined, size: payloadSize.size }
+  }
+  const dataOffset = offset + payloadSize.size
+  const dataEnd = dataOffset + payloadSize.value
+  if (dataEnd > buffer.length) {
+    throw new PartialReadError('Encapsulated data exceeds buffer bounds')
+  }
+  const inner = ctx.${type}(buffer.subarray(dataOffset, dataEnd), 0)
+  const value = inner.value
+  if (payloadSize.value - inner.size === 8 && value && typeof value === 'object' && value.BlockingTick === undefined) {
+    value.BlockingTick = ctx.li64(buffer, dataOffset + inner.size).value
+  }
+  return { value, size: payloadSize.size + payloadSize.value }
+`.trim())
+}]
+Write.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  return compiler.wrapCode(`
+  if (value === undefined) {
+    return (ctx.${lengthType})(0, buffer, offset)
+  }
+  const buf = Buffer.allocUnsafe(buffer.length - offset)
+  let payloadSize = (ctx.${type})(value, buf, 0)
+  if (value && typeof value === 'object' && value.BlockingTick !== undefined) {
+    payloadSize = (ctx.li64)(value.BlockingTick, buf, payloadSize)
+  }
+  let size = (ctx.${lengthType})(payloadSize, buffer, offset)
+  size += buf.copy(buffer, size, 0, payloadSize)
+  return size
+`.trim())
+}]
+SizeOf.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  return compiler.wrapCode(`
+    if (value === undefined) {
+      return (ctx.${lengthType})(0)
+    }
+    let payloadSize = (ctx.${type})(value)
+    if (value && typeof value === 'object' && value.BlockingTick !== undefined) {
+      payloadSize += 8
+    }
+    return (ctx.${lengthType})(payloadSize) + payloadSize
+`.trim())
+}]
+
 /**
  * Big-endian packed ARGB color (gophertunnel's io.BEARGB).
  * Wire layout is a big-endian int32 built as A | R<<8 | G<<16 | B<<24,

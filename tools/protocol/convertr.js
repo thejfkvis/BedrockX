@@ -29,7 +29,7 @@ const primitiveMap = {
 
 const nativeTypes = [
   "varint64", "zigzag32", "zigzag64", "beargb", "uuid", "byterot",
-  "bitflags", "restBuffer", "encapsulated", "nbt", "lnbt", "nbtLoop",
+  "bitflags", "restBuffer", "encapsulated", "encapsulatedBounded", "nbt", "lnbt", "nbtLoop",
   "enum_size_based_on_values_len", "MapInfo", "stringEnum"
 ]
 
@@ -37,14 +37,84 @@ const packetFieldOverrides = {
   connectionrequest: ["encapsulated", {
     lengthType: "varint",
     type: "ConnectionRequest"
-  }]
+  }],
+  userdatabuffer: [
+    "encapsulatedBounded",
+    {
+      lengthType: "varint",
+      type: "UserData"
+    }
+  ]
 }
 
 const extraTypes = {
   ConnectionRequest: ["container", [
     { name: "Identity", type: ["buffer", { countType: "lu32" }] },
     { name: "Client", type: ["buffer", { countType: "lu32" }] }
-  ]]
+  ]],
+  UserData: [
+    "container",
+    [
+      {
+        name: "HasData",
+        type: [
+          "mapper",
+          {
+            type: "lu16",
+            mappings: {
+              0: "false",
+              65535: "true"
+            }
+          }
+        ]
+      },
+      {
+        name: "Data",
+        type: [
+          "switch",
+          {
+            compareTo: "HasData",
+            fields: {
+              true: [
+                "container",
+                [
+                  {
+                    name: "Version",
+                    type: "u8"
+                  },
+                  {
+                    name: "NBT",
+                    type: "lnbt"
+                  }
+                ]
+              ]
+            },
+            default: "void"
+          }
+        ]
+      },
+      {
+        name: "CanPlace",
+        type: [
+          "array",
+          {
+            countType: "li32",
+            type: "ShortString"
+          }
+        ]
+      },
+      {
+        name: "CanDestroy",
+        type: [
+          "array",
+          {
+            countType: "li32",
+            type: "ShortString"
+          }
+        ]
+      }
+    ]
+  ]
 }
 
 const typeOverrides = {
@@ -279,7 +349,7 @@ function convertField(field, ctx, taken) {
 
   if (field.enum) {
     const enumName = normName(field.enum)
-    
+
     const definition = ctx.enumDefinitions[enumName]
     if (!definition?.values) throw new Error(`Enum definition not found for ${field.enum}`)
 
@@ -321,7 +391,7 @@ function convert(docs) {
 
   const packetKeys = new Set(Object.keys(sourcePackets).map(name => packetName(name)))
   const usedTypeNames = new Set([
-    "string", 
+    "string",
     "ByteArray",
     ...Object.keys(extraTypes),
     ...nativeTypes,
@@ -359,6 +429,7 @@ function convert(docs) {
   const types = {
     string: ["pstring", { countType: "varint" }],
     ByteArray: ["buffer", { countType: "varint" }],
+    ShortString: ["pstring", { countType: "li16" }],
     ...extraTypes
   }
 

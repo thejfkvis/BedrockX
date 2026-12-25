@@ -12,6 +12,12 @@
         "countType": "varint"
       }
     ],
+    "ShortString": [
+      "pstring",
+      {
+        "countType": "li16"
+      }
+    ],
     "ConnectionRequest": [
       "container",
       [
@@ -35,6 +41,69 @@
         }
       ]
     ],
+    "UserData": [
+      "container",
+      [
+        {
+          "name": "HasData",
+          "type": [
+            "mapper",
+            {
+              "type": "lu16",
+              "mappings": {
+                "0": "false",
+                "65535": "true"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Data",
+          "type": [
+            "switch",
+            {
+              "compareTo": "HasData",
+              "fields": {
+                "true": [
+                  "container",
+                  [
+                    {
+                      "name": "Version",
+                      "type": "u8"
+                    },
+                    {
+                      "name": "NBT",
+                      "type": "lnbt"
+                    }
+                  ]
+                ]
+              },
+              "default": "void"
+            }
+          ]
+        },
+        {
+          "name": "CanPlace",
+          "type": [
+            "array",
+            {
+              "countType": "li32",
+              "type": "ShortString"
+            }
+          ]
+        },
+        {
+          "name": "CanDestroy",
+          "type": [
+            "array",
+            {
+              "countType": "li32",
+              "type": "ShortString"
+            }
+          ]
+        }
+      ]
+    ],
     "varint64": "native",
     "zigzag32": "native",
     "zigzag64": "native",
@@ -44,6 +113,7 @@
     "bitflags": "native",
     "restBuffer": "native",
     "encapsulated": "native",
+    "encapsulatedBounded": "native",
     "nbt": "native",
     "lnbt": "native",
     "nbtLoop": "native",
@@ -2036,7 +2106,13 @@
         },
         {
           "name": "UserDataBuffer",
-          "type": "string"
+          "type": [
+            "encapsulatedBounded",
+            {
+              "lengthType": "varint",
+              "type": "UserData"
+            }
+          ]
         }
       ]
     ],
@@ -2068,7 +2144,13 @@
         },
         {
           "name": "UserDataBuffer",
-          "type": "string"
+          "type": [
+            "encapsulatedBounded",
+            {
+              "lengthType": "varint",
+              "type": "UserData"
+            }
+          ]
         }
       ]
     ],
@@ -4490,7 +4572,13 @@
         },
         {
           "name": "UserDataBuffer",
-          "type": "string"
+          "type": [
+            "encapsulatedBounded",
+            {
+              "lengthType": "varint",
+              "type": "UserData"
+            }
+          ]
         }
       ]
     ],

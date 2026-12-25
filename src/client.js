@@ -79,7 +79,7 @@ class Client extends Connection {
 
                 this.batchHeader = null
                 this.nethernet.signalling = this.bdsSignaling
-                
+
                 this.connection.signalHandler = (signal) => {
                     this.bdsSignaling.write(signal).catch((error) => {
                         if (this.listenerCount('error')) this.emit('error', error)
@@ -130,7 +130,7 @@ class Client extends Connection {
 
     sendLogin() {
         this.status = ClientStatus.Authenticating
-  
+
         let payload = {
             ClientRandomId: Date.now(),
             GameVersion: this.options.version,

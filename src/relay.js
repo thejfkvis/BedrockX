@@ -73,6 +73,7 @@ class RelayPlayer extends Player {
             data = this.parseBuffer(packet)
             des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
+            console.log(e)
             if (this.status !== 0) this.sendBuffer(packet)
             return
         }
@@ -126,7 +127,8 @@ class RelayPlayer extends Player {
         try {
             data = this.parseBuffer(packet)
             des = this.deserializer.parsePacketBuffer(data.Buffer)
-        } catch {
+        } catch (error) {
+            console.log(error)
             if (this.upstream) this.upstream.sendBuffer(packet)
             return
         }
@@ -333,7 +335,7 @@ class Relay extends Server {
 
         up.close()
         this.upstreams.delete(clientAddr)
-        
+
         return true
     }
 

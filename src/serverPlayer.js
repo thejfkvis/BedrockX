@@ -2,6 +2,7 @@ const { ClientStatus, Connection } = require('./connection')
 
 const JWT = require('jsonwebtoken')
 const crypto = require('crypto')
+const debug = require('debug')('bedrockx')
 
 const curve = 'secp384r1'
 const pem = { format: 'pem', type: 'sec1' }
@@ -41,18 +42,12 @@ class Player extends Connection {
         return this.userData
     }
 
-    compressionAlgorithmName() {
-        if (this.server.compressionAlgorithm === 'none') return 'None'
-        if (this.server.compressionAlgorithm === 'snappy') return 'Snappy'
-        return 'ZLib'
-    }
-
     sendNetworkSettings() {
         this.batch.updateCompressionSettings(this)
 
         this.write("NetworkSettings", {
             CompressionThreshold: this.server.compressionThreshold,
-            CompressionAlgorithm: this.compressionAlgorithmName(),
+            CompressionAlgorithm: this.server.compressionAlgorithm,
             ClientThrottleEnabled: false,
             ClientThrottleThreshold: 0,
             ClientThrottleScalar: 0,
@@ -105,8 +100,8 @@ class Player extends Connection {
         this.secretKeyBytes = crypto.createHash('sha256').update(salt).update(sharedSecret).digest()
 
         const token = JWT.sign({ salt: salt.toString('base64') }, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
-        const skipHandshake = this.disableEncryption && process.env.RELAY_SKIP_HANDSHAKE !== '0'
 
+        const skipHandshake = this.disableEncryption;
         if (!skipHandshake) {
             this.write("ServerToClientHandshake", { HandshakeWebToken: token })
             this.startEncryption(this.secretKeyBytes.subarray(0, 16))
@@ -177,7 +172,7 @@ class Player extends Connection {
             data = this.parseBuffer(packet)
             des = this.server.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
-            this.reportError(e)
+            debug(e)
             this.disconnect('Server error')
             return
         }

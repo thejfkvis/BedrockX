@@ -1,6 +1,9 @@
+process.env.DEBUG = "bedrockx";
+
 const { Authflow, Titles } = require("prismarine-auth");
 const { Relay } = require("../../../");
 const { getDestination } = require("../common/util");
+
 const version = require("../../../src/protocol/version.json");
 
 async function createRelay(destination) {

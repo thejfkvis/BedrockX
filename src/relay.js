@@ -2,7 +2,9 @@ const { Client } = require('./client')
 const { Server } = require('./server')
 const { Player } = require('./serverPlayer')
 const { BDSSignaling } = require('./bds/signaling')
+
 const os = require('os')
+const debug = require('debug')('bedrockx')
 
 const TRANSFER_WINDOW_MS = 60000
 
@@ -48,7 +50,7 @@ class RelayPlayer extends Player {
     forwardToUpstream(data, packet, modified) {
         switch (data.name) {
             case 'ClientCacheStatus':
-                this.upstream.write('ClientCacheStatus', { IsCacheSupported: Boolean(this.enableChunkCaching) })
+                this.upstream.write('ClientCacheStatus', { IsCacheSupported: Boolean(this.enableChunkCaching) ?? false })
                 return
             case 'SetLocalPlayerAsInitialized':
                 this.status = 3
@@ -73,7 +75,7 @@ class RelayPlayer extends Player {
             data = this.parseBuffer(packet)
             des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
-            console.log(e)
+            debug(e)
             if (this.status !== 0) this.sendBuffer(packet)
             return
         }
@@ -128,7 +130,7 @@ class RelayPlayer extends Player {
             data = this.parseBuffer(packet)
             des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (error) {
-            console.log(error)
+            debug(e)
             if (this.upstream) this.upstream.sendBuffer(packet)
             return
         }
@@ -167,7 +169,7 @@ class Relay extends Server {
         this.forceSingle = options.forceSingle
         this.upstreams = new Map()
         this.transfers = new Map()
-        this.enableChunkCaching = options.enableChunkCaching
+        this.enableChunkCaching = options.enableChunkCaching ?? false
     }
 
     ownAddress(player) {
@@ -228,7 +230,7 @@ class Relay extends Server {
         throw failure
     }
 
-    attemptUpstream(ds, clientAddr, transport, extra, hasFallback) {
+    attemptUpstream(ds, clientAddr, transport, extra) {
         const destination = this.options.destination
         const options = {
             authTitle: this.options.authTitle,

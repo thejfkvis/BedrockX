@@ -5,13 +5,14 @@ const { authenticate } = require('./client/auth')
 const { NethernetSignal } = require('./websocket/signal')
 const { NethernetJSONRPC } = require('./websocket/signal-jsonrpc')
 const { BDSSignaling } = require('./bds/signaling')
+const { v4 } = require('uuid')
 
 const JWT = require('jsonwebtoken')
 const crypto = require('crypto')
+const debug = require('debug')('bedrockx')
 
 const steve = require("./skins/steve.json");
 
-const { v4 } = require('uuid')
 const pem = { format: 'pem', type: 'sec1' }
 const der = { format: 'der', type: 'spki' }
 
@@ -209,6 +210,7 @@ class Client extends Connection {
             var data = this.parseBuffer(packet);
             var des = this.deserializer.parsePacketBuffer(data.Buffer) // eslint-disable-line
         } catch (e) {
+            debug(e)
             this.emit('error', e)
             return
         }

@@ -14,7 +14,10 @@ async function main() {
   const old = readVersion()
   const latest = await fetchVersion()
 
-  if (old.gameVersion === latest.gameVersion && old.protocolVersion === latest.protocolVersion) {
+  const force = process.argv.includes("--force");
+  console.log(process.argv)
+
+  if (old.gameVersion === latest.gameVersion && old.protocolVersion === latest.protocolVersion && !force) {
     return console.log(`Skipped Building Protocol and Types: ${latest.gameVersion} : ${old.gameVersion}`)
   }
 

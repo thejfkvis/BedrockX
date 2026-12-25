@@ -18,9 +18,10 @@ const banner = "/* \nThis was Auto generated from protocol.json and the Generato
 
 //core
 function main() {
+  const force = process.argv.includes("--force");
   const status = execSync("git status --porcelain src/protocol/protocol.json").toString();
 
-  if (!status) {
+  if (!status && !force) {
     console.log(`Skipped Building Types (No Protocol Diff)`)
     process.exit(0);
   }

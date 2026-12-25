@@ -5,11 +5,10 @@
   "main": "index.js",
   "types": "index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build-protocol": "node tools/protocol/indx",
-    "build-typings": "node tools/typings/indx",
-    "update-version": "node tools/protocol/update-version.js",
-    "build": "node tools/protocol/indx && node tools/typings/indx"
+    "build-protocol": "node tools/run.js tools/protocol/indx",
+    "build-typings": "node tools/run.js tools/typings/indx",
+    "update-version": "node tools/run.js tools/protocol/update-version.js",
+    "build": "node tools/run.js tools/protocol/indx tools/typings/indx"
   },
   "keywords": [],
   "author": "thejfkvis",

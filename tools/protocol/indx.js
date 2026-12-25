@@ -1,18 +1,30 @@
-const config = { output: "./src/protocol/protocol.json" }
+const config = { output: "./src/protocol/protocol.json", version: "./src/protocol/version.json" }
 
-const { writeFileSync } = require("node:fs")
-const { fetchProto } = require("./fetch.js")
+const { existsSync, readFileSync, writeFileSync } = require("fs")
+const { fetchProto, fetchVersion } = require("./fetch.js")
 const { convert } = require("./convertr.js")
 const updateVersion = require("./update-version.js")
 
+function readVersion() {
+  if (!existsSync(config.version)) return {}
+  return JSON.parse(readFileSync(config.version, "utf8"))
+}
+
 async function main() {
+  const old = readVersion()
+  const latest = await fetchVersion()
+
+  if (old.gameVersion === latest.gameVersion && old.protocolVersion === latest.protocolVersion) {
+    return console.log(`Skipped Building Protocol and Types: ${latest.gameVersion} : ${old.gameVersion}`)
+  }
+
   const docs = await fetchProto()
   const output = convert(docs)
 
   writeFileSync(config.output, JSON.stringify(output, null, 2))
-
   console.log(`\nBuild protocol to ${config.output}`)
-  updateVersion()
+
+  await updateVersion()
 }
 
 main()

@@ -135,9 +135,7 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-# .lock
-package-lock.json
-
+# auth cache
 auth
 
 # runtime data like the server key for the realy server to prevent "Trust Server" Popup every time

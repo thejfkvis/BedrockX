@@ -371,21 +371,6 @@
         }
       ]
     ],
-    "AttributeLayerSyncPacketDataUpdateAttributeLayersData": [
-      "container",
-      [
-        {
-          "name": "AttributeLayers",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "EASAttributeLayerData"
-            }
-          ]
-        }
-      ]
-    ],
     "AttributeLayerSyncPacketDataUpdateAttributeLayerSettingsData": [
       "container",
       [
@@ -400,6 +385,21 @@
         {
           "name": "AttributesLayerSettings",
           "type": "EASAttributeLayerSettings"
+        }
+      ]
+    ],
+    "AttributeLayerSyncPacketDataUpdateAttributeLayersData": [
+      "container",
+      [
+        {
+          "name": "AttributeLayers",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "EASAttributeLayerData"
+            }
+          ]
         }
       ]
     ],
@@ -2072,157 +2072,6 @@
         "type": "SharedTypesV12650CameraPreset"
       }
     ],
-    "CerealizerExperimentsAnonExperimentToggle": [
-      "container",
-      [
-        {
-          "name": "Name",
-          "type": "string"
-        },
-        {
-          "name": "Enabled",
-          "type": "bool"
-        }
-      ]
-    ],
-    "CerealizerNetworkItemInstanceDescriptorSerializedData": [
-      "container",
-      [
-        {
-          "name": "Id",
-          "type": "zigzag32"
-        },
-        {
-          "name": "StackSize",
-          "type": "lu16"
-        },
-        {
-          "name": "AuxValue",
-          "type": "varint"
-        },
-        {
-          "name": "BlockRuntimeId",
-          "type": "zigzag32"
-        },
-        {
-          "name": "UserDataBuffer",
-          "type": [
-            "encapsulatedBounded",
-            {
-              "lengthType": "varint",
-              "type": "UserData"
-            }
-          ]
-        }
-      ]
-    ],
-    "CerealizerNetworkItemStackDescriptorSerializedData": [
-      "container",
-      [
-        {
-          "name": "Id",
-          "type": "li16"
-        },
-        {
-          "name": "StackSize",
-          "type": "lu16"
-        },
-        {
-          "name": "AuxValue",
-          "type": "varint"
-        },
-        {
-          "name": "NetIdVariant",
-          "type": [
-            "option",
-            "zigzag32"
-          ]
-        },
-        {
-          "name": "BlockRuntimeId",
-          "type": "varint"
-        },
-        {
-          "name": "UserDataBuffer",
-          "type": [
-            "encapsulatedBounded",
-            {
-              "lengthType": "varint",
-              "type": "UserData"
-            }
-          ]
-        }
-      ]
-    ],
-    "CerealizerRecipeIngredientSerializedData": [
-      "container",
-      [
-        {
-          "name": "Descriptor",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": [
-                "container",
-                [
-                  {
-                    "name": "key",
-                    "type": "string"
-                  },
-                  {
-                    "name": "value",
-                    "type": "string"
-                  }
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "name": "AuxValue",
-          "type": "zigzag32"
-        },
-        {
-          "name": "StackSize",
-          "type": "zigzag32"
-        }
-      ]
-    ],
-    "RecipeUnlockingRequirementUnlockingContextEnum": [
-      "mapper",
-      {
-        "type": "zigzag32",
-        "mappings": {
-          "0": "None",
-          "1": "AlwaysUnlocked",
-          "2": "PlayerInWater",
-          "3": "PlayerHasManyItems"
-        }
-      }
-    ],
-    "CerealizerRecipeUnlockingRequirementSerializedData": [
-      "container",
-      [
-        {
-          "name": "UnlockingContext",
-          "type": "RecipeUnlockingRequirementUnlockingContextEnum"
-        },
-        {
-          "name": "UnlockingIngredients",
-          "type": [
-            "option",
-            [
-              "array",
-              {
-                "countType": "varint",
-                "type": "CerealizerRecipeIngredientSerializedData"
-              }
-            ]
-          ]
-        }
-      ]
-    ],
     "ScorePacketEntryActionStringEnum": [
       "stringEnum",
       {
@@ -3478,6 +3327,19 @@
         }
       ]
     ],
+    "EduSharedUriResource": [
+      "container",
+      [
+        {
+          "name": "ButtonName",
+          "type": "string"
+        },
+        {
+          "name": "LinkUri",
+          "type": "string"
+        }
+      ]
+    ],
     "EducationLevelSettings": [
       "container",
       [
@@ -3535,19 +3397,6 @@
     "EducationLocalLevelSettings": [
       "option",
       "string"
-    ],
-    "EduSharedUriResource": [
-      "container",
-      [
-        {
-          "name": "ButtonName",
-          "type": "string"
-        },
-        {
-          "name": "LinkUri",
-          "type": "string"
-        }
-      ]
     ],
     "EllipsoidDataPayload": [
       "container",
@@ -6589,32 +6438,6 @@
         }
       ]
     ],
-    "PackedItemUseLegacyInventoryTransaction": [
-      "container",
-      [
-        {
-          "name": "LegacyRequestID",
-          "type": "zigzag32"
-        },
-        {
-          "name": "LegacySetItemSlots",
-          "type": [
-            "option",
-            [
-              "array",
-              {
-                "countType": "varint",
-                "type": "LegacySetSlot"
-              }
-            ]
-          ]
-        },
-        {
-          "name": "ItemUseTransaction",
-          "type": "ItemUseInventoryTransaction"
-        }
-      ]
-    ],
     "PackIdVersion": [
       "container",
       [
@@ -6683,6 +6506,32 @@
         {
           "name": "SubPackName",
           "type": "string"
+        }
+      ]
+    ],
+    "PackedItemUseLegacyInventoryTransaction": [
+      "container",
+      [
+        {
+          "name": "LegacyRequestID",
+          "type": "zigzag32"
+        },
+        {
+          "name": "LegacySetItemSlots",
+          "type": [
+            "option",
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "LegacySetSlot"
+              }
+            ]
+          ]
+        },
+        {
+          "name": "ItemUseTransaction",
+          "type": "ItemUseInventoryTransaction"
         }
       ]
     ],
@@ -9001,46 +8850,22 @@
         }
       ]
     ],
-    "SyncedAttribute": [
+    "SyncWorldClockStateData": [
       "container",
       [
         {
-          "name": "AttributeName",
-          "type": "string"
+          "name": "ClockId",
+          "type": "varint64"
         },
         {
-          "name": "MinValue",
-          "type": "lf32"
-        },
-        {
-          "name": "CurrentValue",
-          "type": "lf32"
-        },
-        {
-          "name": "MaxValue",
-          "type": "lf32"
-        }
-      ]
-    ],
-    "SyncedPlayerMovementSettings": [
-      "container",
-      [
-        {
-          "name": "RewindHistorySize",
+          "name": "Time",
           "type": "zigzag32"
         },
         {
-          "name": "ServerAuthoritativeBlockBreaking",
+          "name": "IsPaused",
           "type": "bool"
         }
       ]
-    ],
-    "SynchedActorDataCopyableDataList": [
-      "array",
-      {
-        "countType": "varint",
-        "type": "DataItemEntry"
-      }
     ],
     "SyncWorldClocksPacketPayloadAddTimeMarkerData": [
       "container",
@@ -9110,22 +8935,46 @@
         }
       ]
     ],
-    "SyncWorldClockStateData": [
+    "SyncedAttribute": [
       "container",
       [
         {
-          "name": "ClockId",
-          "type": "varint64"
+          "name": "AttributeName",
+          "type": "string"
         },
         {
-          "name": "Time",
+          "name": "MinValue",
+          "type": "lf32"
+        },
+        {
+          "name": "CurrentValue",
+          "type": "lf32"
+        },
+        {
+          "name": "MaxValue",
+          "type": "lf32"
+        }
+      ]
+    ],
+    "SyncedPlayerMovementSettings": [
+      "container",
+      [
+        {
+          "name": "RewindHistorySize",
           "type": "zigzag32"
         },
         {
-          "name": "IsPaused",
+          "name": "ServerAuthoritativeBlockBreaking",
           "type": "bool"
         }
       ]
+    ],
+    "SynchedActorDataCopyableDataList": [
+      "array",
+      {
+        "countType": "varint",
+        "type": "DataItemEntry"
+      }
     ],
     "TextDataPayload": [
       "container",
@@ -9542,6 +9391,157 @@
         {
           "name": "DimensionType",
           "type": "zigzag32"
+        }
+      ]
+    ],
+    "CerealizerExperimentsAnonExperimentToggle": [
+      "container",
+      [
+        {
+          "name": "Name",
+          "type": "string"
+        },
+        {
+          "name": "Enabled",
+          "type": "bool"
+        }
+      ]
+    ],
+    "CerealizerNetworkItemInstanceDescriptorSerializedData": [
+      "container",
+      [
+        {
+          "name": "Id",
+          "type": "zigzag32"
+        },
+        {
+          "name": "StackSize",
+          "type": "lu16"
+        },
+        {
+          "name": "AuxValue",
+          "type": "varint"
+        },
+        {
+          "name": "BlockRuntimeId",
+          "type": "zigzag32"
+        },
+        {
+          "name": "UserDataBuffer",
+          "type": [
+            "encapsulatedBounded",
+            {
+              "lengthType": "varint",
+              "type": "UserData"
+            }
+          ]
+        }
+      ]
+    ],
+    "CerealizerNetworkItemStackDescriptorSerializedData": [
+      "container",
+      [
+        {
+          "name": "Id",
+          "type": "li16"
+        },
+        {
+          "name": "StackSize",
+          "type": "lu16"
+        },
+        {
+          "name": "AuxValue",
+          "type": "varint"
+        },
+        {
+          "name": "NetIdVariant",
+          "type": [
+            "option",
+            "zigzag32"
+          ]
+        },
+        {
+          "name": "BlockRuntimeId",
+          "type": "varint"
+        },
+        {
+          "name": "UserDataBuffer",
+          "type": [
+            "encapsulatedBounded",
+            {
+              "lengthType": "varint",
+              "type": "UserData"
+            }
+          ]
+        }
+      ]
+    ],
+    "CerealizerRecipeIngredientSerializedData": [
+      "container",
+      [
+        {
+          "name": "Descriptor",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": [
+                "container",
+                [
+                  {
+                    "name": "key",
+                    "type": "string"
+                  },
+                  {
+                    "name": "value",
+                    "type": "string"
+                  }
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "AuxValue",
+          "type": "zigzag32"
+        },
+        {
+          "name": "StackSize",
+          "type": "zigzag32"
+        }
+      ]
+    ],
+    "RecipeUnlockingRequirementUnlockingContextEnum": [
+      "mapper",
+      {
+        "type": "zigzag32",
+        "mappings": {
+          "0": "None",
+          "1": "AlwaysUnlocked",
+          "2": "PlayerInWater",
+          "3": "PlayerHasManyItems"
+        }
+      }
+    ],
+    "CerealizerRecipeUnlockingRequirementSerializedData": [
+      "container",
+      [
+        {
+          "name": "UnlockingContext",
+          "type": "RecipeUnlockingRequirementUnlockingContextEnum"
+        },
+        {
+          "name": "UnlockingIngredients",
+          "type": [
+            "option",
+            [
+              "array",
+              {
+                "countType": "varint",
+                "type": "CerealizerRecipeIngredientSerializedData"
+              }
+            ]
+          ]
         }
       ]
     ],
@@ -10663,6 +10663,129 @@
         }
       ]
     ],
+    "ClientCacheBlobStatus": [
+      "container",
+      [
+        {
+          "name": "MissingIds",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "lu64"
+            }
+          ]
+        },
+        {
+          "name": "FoundIds",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "lu64"
+            }
+          ]
+        }
+      ]
+    ],
+    "ClientCacheMissResponse": [
+      "container",
+      [
+        {
+          "name": "MissingBlobs",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "MissingBlobData"
+            }
+          ]
+        }
+      ]
+    ],
+    "ClientCacheStatus": [
+      "container",
+      [
+        {
+          "name": "IsCacheSupported",
+          "type": "bool"
+        }
+      ]
+    ],
+    "ClientCameraAimAssistPacketActionEnum": [
+      "mapper",
+      {
+        "type": "u8",
+        "mappings": {
+          "0": "SetFromCameraPreset",
+          "1": "Clear"
+        }
+      }
+    ],
+    "ClientCameraAimAssist": [
+      "container",
+      [
+        {
+          "name": "CameraPresetId",
+          "type": "string"
+        },
+        {
+          "name": "Action",
+          "type": "ClientCameraAimAssistPacketActionEnum"
+        },
+        {
+          "name": "AllowAimAssist",
+          "type": "bool"
+        }
+      ]
+    ],
+    "ClientMovementPredictionSync": [
+      "container",
+      [
+        {
+          "name": "ActorDataFlag",
+          "type": [
+            "array",
+            {
+              "count": 17,
+              "type": "u8"
+            }
+          ]
+        },
+        {
+          "name": "ActorBoundingBox",
+          "type": [
+            "array",
+            {
+              "count": 3,
+              "type": "lf32"
+            }
+          ]
+        },
+        {
+          "name": "MovementAttributes",
+          "type": [
+            "array",
+            {
+              "count": 9,
+              "type": "lf32"
+            }
+          ]
+        },
+        {
+          "name": "ActorUniqueID",
+          "type": "zigzag64"
+        },
+        {
+          "name": "ActorFlyingState",
+          "type": "bool"
+        }
+      ]
+    ],
+    "ClientToServerHandshake": [
+      "container",
+      []
+    ],
     "ClientboundAttributeLayerSync": [
       "container",
       [
@@ -11207,129 +11330,6 @@
           ]
         }
       ]
-    ],
-    "ClientCacheBlobStatus": [
-      "container",
-      [
-        {
-          "name": "MissingIds",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "lu64"
-            }
-          ]
-        },
-        {
-          "name": "FoundIds",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "lu64"
-            }
-          ]
-        }
-      ]
-    ],
-    "ClientCacheMissResponse": [
-      "container",
-      [
-        {
-          "name": "MissingBlobs",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "MissingBlobData"
-            }
-          ]
-        }
-      ]
-    ],
-    "ClientCacheStatus": [
-      "container",
-      [
-        {
-          "name": "IsCacheSupported",
-          "type": "bool"
-        }
-      ]
-    ],
-    "ClientCameraAimAssistPacketActionEnum": [
-      "mapper",
-      {
-        "type": "u8",
-        "mappings": {
-          "0": "SetFromCameraPreset",
-          "1": "Clear"
-        }
-      }
-    ],
-    "ClientCameraAimAssist": [
-      "container",
-      [
-        {
-          "name": "CameraPresetId",
-          "type": "string"
-        },
-        {
-          "name": "Action",
-          "type": "ClientCameraAimAssistPacketActionEnum"
-        },
-        {
-          "name": "AllowAimAssist",
-          "type": "bool"
-        }
-      ]
-    ],
-    "ClientMovementPredictionSync": [
-      "container",
-      [
-        {
-          "name": "ActorDataFlag",
-          "type": [
-            "array",
-            {
-              "count": 17,
-              "type": "u8"
-            }
-          ]
-        },
-        {
-          "name": "ActorBoundingBox",
-          "type": [
-            "array",
-            {
-              "count": 3,
-              "type": "lf32"
-            }
-          ]
-        },
-        {
-          "name": "MovementAttributes",
-          "type": [
-            "array",
-            {
-              "count": 9,
-              "type": "lf32"
-            }
-          ]
-        },
-        {
-          "name": "ActorUniqueID",
-          "type": "zigzag64"
-        },
-        {
-          "name": "ActorFlyingState",
-          "type": "bool"
-        }
-      ]
-    ],
-    "ClientToServerHandshake": [
-      "container",
-      []
     ],
     "CodeBuilder": [
       "container",
@@ -12129,21 +12129,21 @@
         }
       ]
     ],
-    "EducationSettings": [
-      "container",
-      [
-        {
-          "name": "EducationLevelSettings",
-          "type": "EducationLevelSettings"
-        }
-      ]
-    ],
     "EduUriResource": [
       "container",
       [
         {
           "name": "EduSharedURIResource",
           "type": "EduSharedUriResource"
+        }
+      ]
+    ],
+    "EducationSettings": [
+      "container",
+      [
+        {
+          "name": "EducationLevelSettings",
+          "type": "EducationLevelSettings"
         }
       ]
     ],
@@ -13200,38 +13200,6 @@
         }
       ]
     ],
-    "MovementEffectTypeEnum": [
-      "mapper",
-      {
-        "type": "zigzag32",
-        "mappings": {
-          "0": "GLIDE_BOOST",
-          "1": "DOLPHIN_BOOST",
-          "2": "GEYSER_BOOST"
-        }
-      }
-    ],
-    "MovementEffect": [
-      "container",
-      [
-        {
-          "name": "TargetRuntimeID",
-          "type": "varint64"
-        },
-        {
-          "name": "EffectID",
-          "type": "MovementEffectTypeEnum"
-        },
-        {
-          "name": "EffectDuration",
-          "type": "zigzag32"
-        },
-        {
-          "name": "Tick",
-          "type": "varint64"
-        }
-      ]
-    ],
     "PlayerPositionModeComponentPositionModeEnum": [
       "mapper",
       {
@@ -13281,6 +13249,38 @@
             "option",
             "MovePlayerTeleportData"
           ]
+        },
+        {
+          "name": "Tick",
+          "type": "varint64"
+        }
+      ]
+    ],
+    "MovementEffectTypeEnum": [
+      "mapper",
+      {
+        "type": "zigzag32",
+        "mappings": {
+          "0": "GLIDE_BOOST",
+          "1": "DOLPHIN_BOOST",
+          "2": "GEYSER_BOOST"
+        }
+      }
+    ],
+    "MovementEffect": [
+      "container",
+      [
+        {
+          "name": "TargetRuntimeID",
+          "type": "varint64"
+        },
+        {
+          "name": "EffectID",
+          "type": "MovementEffectTypeEnum"
+        },
+        {
+          "name": "EffectDuration",
+          "type": "zigzag32"
         },
         {
           "name": "Tick",
@@ -13605,6 +13605,90 @@
         {
           "name": "NewPhotoName",
           "type": "string"
+        }
+      ]
+    ],
+    "PlaySound": [
+      "container",
+      [
+        {
+          "name": "Name",
+          "type": "string"
+        },
+        {
+          "name": "Position",
+          "type": "BlockPos"
+        },
+        {
+          "name": "Volume",
+          "type": "lf32"
+        },
+        {
+          "name": "Pitch",
+          "type": "lf32"
+        },
+        {
+          "name": "LoopCount",
+          "type": "zigzag32"
+        },
+        {
+          "name": "BypassListenerRangeCheck",
+          "type": "bool"
+        },
+        {
+          "name": "ServerSoundHandle",
+          "type": [
+            "option",
+            "lu64"
+          ]
+        },
+        {
+          "name": "PlaybackPositionSeconds",
+          "type": [
+            "option",
+            "lf32"
+          ]
+        },
+        {
+          "name": "StartDelaySeconds",
+          "type": [
+            "option",
+            "lf32"
+          ]
+        },
+        {
+          "name": "AttachOptions",
+          "type": [
+            "option",
+            "varint64"
+          ]
+        }
+      ]
+    ],
+    "PlayStatusEnum": [
+      "mapper",
+      {
+        "type": "i32",
+        "mappings": {
+          "0": "LoginSuccess",
+          "1": "LoginFailed_ClientOld",
+          "2": "LoginFailed_ServerOld",
+          "3": "PlayerSpawn",
+          "4": "LoginFailed_InvalidTenant",
+          "5": "LoginFailed_EditionMismatchEduToVanilla",
+          "6": "LoginFailed_EditionMismatchVanillaToEdu",
+          "7": "LoginFailed_ServerFullSubClient",
+          "8": "LoginFailed_EditorMismatchEditorToVanilla",
+          "9": "LoginFailed_EditorMismatchVanillaToEditor"
+        }
+      }
+    ],
+    "PlayStatus": [
+      "container",
+      [
+        {
+          "name": "Status",
+          "type": "PlayStatusEnum"
         }
       ]
     ],
@@ -14170,90 +14254,6 @@
         }
       ]
     ],
-    "PlaySound": [
-      "container",
-      [
-        {
-          "name": "Name",
-          "type": "string"
-        },
-        {
-          "name": "Position",
-          "type": "BlockPos"
-        },
-        {
-          "name": "Volume",
-          "type": "lf32"
-        },
-        {
-          "name": "Pitch",
-          "type": "lf32"
-        },
-        {
-          "name": "LoopCount",
-          "type": "zigzag32"
-        },
-        {
-          "name": "BypassListenerRangeCheck",
-          "type": "bool"
-        },
-        {
-          "name": "ServerSoundHandle",
-          "type": [
-            "option",
-            "lu64"
-          ]
-        },
-        {
-          "name": "PlaybackPositionSeconds",
-          "type": [
-            "option",
-            "lf32"
-          ]
-        },
-        {
-          "name": "StartDelaySeconds",
-          "type": [
-            "option",
-            "lf32"
-          ]
-        },
-        {
-          "name": "AttachOptions",
-          "type": [
-            "option",
-            "varint64"
-          ]
-        }
-      ]
-    ],
-    "PlayStatusEnum": [
-      "mapper",
-      {
-        "type": "i32",
-        "mappings": {
-          "0": "LoginSuccess",
-          "1": "LoginFailed_ClientOld",
-          "2": "LoginFailed_ServerOld",
-          "3": "PlayerSpawn",
-          "4": "LoginFailed_InvalidTenant",
-          "5": "LoginFailed_EditionMismatchEduToVanilla",
-          "6": "LoginFailed_EditionMismatchVanillaToEdu",
-          "7": "LoginFailed_ServerFullSubClient",
-          "8": "LoginFailed_EditorMismatchEditorToVanilla",
-          "9": "LoginFailed_EditorMismatchVanillaToEditor"
-        }
-      }
-    ],
-    "PlayStatus": [
-      "container",
-      [
-        {
-          "name": "Status",
-          "type": "PlayStatusEnum"
-        }
-      ]
-    ],
     "PositionTrackingDBClientRequestPacketPayloadActionEnum": [
       "mapper",
       {
@@ -14542,45 +14542,6 @@
         }
       ]
     ],
-    "ResourcePacksInfo": [
-      "container",
-      [
-        {
-          "name": "ResourcePackRequired",
-          "type": "bool"
-        },
-        {
-          "name": "HasAddonPacks",
-          "type": "bool"
-        },
-        {
-          "name": "HasScripts",
-          "type": "bool"
-        },
-        {
-          "name": "ForceDisableVibrantVisuals",
-          "type": "bool"
-        },
-        {
-          "name": "WorldTemplateIdAndVersion",
-          "type": "PackIdVersion"
-        },
-        {
-          "name": "ResourcePacks",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "PackInfoData"
-            }
-          ]
-        }
-      ]
-    ],
-    "ResourcePacksReadyForValidation": [
-      "container",
-      []
-    ],
     "EditorEditorPackTypeEnum": [
       "mapper",
       {
@@ -14622,6 +14583,45 @@
           "type": "EditorEditorPackTypeEnum"
         }
       ]
+    ],
+    "ResourcePacksInfo": [
+      "container",
+      [
+        {
+          "name": "ResourcePackRequired",
+          "type": "bool"
+        },
+        {
+          "name": "HasAddonPacks",
+          "type": "bool"
+        },
+        {
+          "name": "HasScripts",
+          "type": "bool"
+        },
+        {
+          "name": "ForceDisableVibrantVisuals",
+          "type": "bool"
+        },
+        {
+          "name": "WorldTemplateIdAndVersion",
+          "type": "PackIdVersion"
+        },
+        {
+          "name": "ResourcePacks",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "PackInfoData"
+            }
+          ]
+        }
+      ]
+    ],
+    "ResourcePacksReadyForValidation": [
+      "container",
+      []
     ],
     "PlayerRespawnStateEnum": [
       "mapper",
@@ -14688,6 +14688,81 @@
         },
         {
           "name": "DestinationName",
+          "type": "string"
+        }
+      ]
+    ],
+    "ServerPlayerPostMovePosition": [
+      "container",
+      [
+        {
+          "name": "Pos",
+          "type": "Vec3"
+        }
+      ]
+    ],
+    "ServerPresenceInfo": [
+      "container",
+      [
+        {
+          "name": "PresenceConfiguration",
+          "type": [
+            "option",
+            [
+              "option",
+              "string"
+            ]
+          ]
+        }
+      ]
+    ],
+    "ServerSettingsRequest": [
+      "container",
+      []
+    ],
+    "ServerSettingsResponse": [
+      "container",
+      [
+        {
+          "name": "FormID",
+          "type": "varint"
+        },
+        {
+          "name": "FormUIJSON",
+          "type": "string"
+        }
+      ]
+    ],
+    "ServerStats": [
+      "container",
+      [
+        {
+          "name": "ServerTime",
+          "type": "lf32"
+        },
+        {
+          "name": "NetworkTime",
+          "type": "lf32"
+        }
+      ]
+    ],
+    "ServerStoreInfo": [
+      "container",
+      [
+        {
+          "name": "ClientStoreEntryPointConfiguration",
+          "type": [
+            "option",
+            "ServerConfigurationClientStoreEntryPointConfiguration"
+          ]
+        }
+      ]
+    ],
+    "ServerToClientHandshake": [
+      "container",
+      [
+        {
+          "name": "HandshakeWebToken",
           "type": "string"
         }
       ]
@@ -14961,81 +15036,6 @@
         }
       ]
     ],
-    "ServerPlayerPostMovePosition": [
-      "container",
-      [
-        {
-          "name": "Pos",
-          "type": "Vec3"
-        }
-      ]
-    ],
-    "ServerPresenceInfo": [
-      "container",
-      [
-        {
-          "name": "PresenceConfiguration",
-          "type": [
-            "option",
-            [
-              "option",
-              "string"
-            ]
-          ]
-        }
-      ]
-    ],
-    "ServerSettingsRequest": [
-      "container",
-      []
-    ],
-    "ServerSettingsResponse": [
-      "container",
-      [
-        {
-          "name": "FormID",
-          "type": "varint"
-        },
-        {
-          "name": "FormUIJSON",
-          "type": "string"
-        }
-      ]
-    ],
-    "ServerStats": [
-      "container",
-      [
-        {
-          "name": "ServerTime",
-          "type": "lf32"
-        },
-        {
-          "name": "NetworkTime",
-          "type": "lf32"
-        }
-      ]
-    ],
-    "ServerStoreInfo": [
-      "container",
-      [
-        {
-          "name": "ClientStoreEntryPointConfiguration",
-          "type": [
-            "option",
-            "ServerConfigurationClientStoreEntryPointConfiguration"
-          ]
-        }
-      ]
-    ],
-    "ServerToClientHandshake": [
-      "container",
-      [
-        {
-          "name": "HandshakeWebToken",
-          "type": "string"
-        }
-      ]
-    ],
     "SetActorData": [
       "container",
       [
@@ -15277,35 +15277,6 @@
         }
       ]
     ],
-    "ScoreboardIdentityPacketTypeEnum": [
-      "mapper",
-      {
-        "type": "u8",
-        "mappings": {
-          "0": "Update",
-          "1": "Remove"
-        }
-      }
-    ],
-    "SetScoreboardIdentity": [
-      "container",
-      [
-        {
-          "name": "ScoreboardIdentityPacketType",
-          "type": "ScoreboardIdentityPacketTypeEnum"
-        },
-        {
-          "name": "ScoreboardIdentityInfo",
-          "type": [
-            "array",
-            {
-              "countType": "varint",
-              "type": "ScoreboardIdentityPacketInfo"
-            }
-          ]
-        }
-      ]
-    ],
     "SetScore": [
       "container",
       [
@@ -15355,6 +15326,35 @@
         }
       ]
     ],
+    "ScoreboardIdentityPacketTypeEnum": [
+      "mapper",
+      {
+        "type": "u8",
+        "mappings": {
+          "0": "Update",
+          "1": "Remove"
+        }
+      }
+    ],
+    "SetScoreboardIdentity": [
+      "container",
+      [
+        {
+          "name": "ScoreboardIdentityPacketType",
+          "type": "ScoreboardIdentityPacketTypeEnum"
+        },
+        {
+          "name": "ScoreboardIdentityInfo",
+          "type": [
+            "array",
+            {
+              "countType": "varint",
+              "type": "ScoreboardIdentityPacketInfo"
+            }
+          ]
+        }
+      ]
+    ],
     "SpawnPositionTypeEnum": [
       "mapper",
       {
@@ -15392,19 +15392,6 @@
         {
           "name": "Time",
           "type": "zigzag32"
-        }
-      ]
-    ],
-    "SettingsCommand": [
-      "container",
-      [
-        {
-          "name": "Command",
-          "type": "string"
-        },
-        {
-          "name": "SuppressOutput",
-          "type": "bool"
         }
       ]
     ],
@@ -15459,6 +15446,19 @@
         {
           "name": "FilteredTitleMessage",
           "type": "string"
+        }
+      ]
+    ],
+    "SettingsCommand": [
+      "container",
+      [
+        {
+          "name": "Command",
+          "type": "string"
+        },
+        {
+          "name": "SuppressOutput",
+          "type": "bool"
         }
       ]
     ],
@@ -16768,6 +16768,12 @@
                 "ChangeMobProperty": "ChangeMobProperty",
                 "Chat": "Chat",
                 "ChunkRadiusUpdated": "ChunkRadiusUpdated",
+                "ClientCacheBlobStatus": "ClientCacheBlobStatus",
+                "ClientCacheMissResponse": "ClientCacheMissResponse",
+                "ClientCacheStatus": "ClientCacheStatus",
+                "ClientCameraAimAssist": "ClientCameraAimAssist",
+                "ClientMovementPredictionSync": "ClientMovementPredictionSync",
+                "ClientToServerHandshake": "ClientToServerHandshake",
                 "ClientboundAttributeLayerSync": "ClientboundAttributeLayerSync",
                 "ClientboundCloseForm": "ClientboundCloseForm",
                 "ClientboundControlSchemeSet": "ClientboundControlSchemeSet",
@@ -16784,12 +16790,6 @@
                 "ClientboundStonecutterSetRecipe": "ClientboundStonecutterSetRecipe",
                 "ClientboundTextureShift": "ClientboundTextureShift",
                 "ClientboundUpdateSoundData": "ClientboundUpdateSoundData",
-                "ClientCacheBlobStatus": "ClientCacheBlobStatus",
-                "ClientCacheMissResponse": "ClientCacheMissResponse",
-                "ClientCacheStatus": "ClientCacheStatus",
-                "ClientCameraAimAssist": "ClientCameraAimAssist",
-                "ClientMovementPredictionSync": "ClientMovementPredictionSync",
-                "ClientToServerHandshake": "ClientToServerHandshake",
                 "CodeBuilder": "CodeBuilder",
                 "CodeBuilderSource": "CodeBuilderSource",
                 "CommandBlockUpdate": "CommandBlockUpdate",
@@ -16810,8 +16810,8 @@
                 "DimensionData": "DimensionData",
                 "Disconnect": "Disconnect",
                 "EditorNetwork": "EditorNetwork",
-                "EducationSettings": "EducationSettings",
                 "EduUriResource": "EduUriResource",
+                "EducationSettings": "EducationSettings",
                 "EmoteList": "EmoteList",
                 "Emote": "Emote",
                 "FeatureRegistry": "FeatureRegistry",
@@ -16849,8 +16849,8 @@
                 "MotionPredictionHints": "MotionPredictionHints",
                 "MoveActorAbsolute": "MoveActorAbsolute",
                 "MoveActorDelta": "MoveActorDelta",
-                "MovementEffect": "MovementEffect",
                 "MovePlayer": "MovePlayer",
+                "MovementEffect": "MovementEffect",
                 "MultiplayerSettings": "MultiplayerSettings",
                 "NetworkChunkPublisherUpdate": "NetworkChunkPublisherUpdate",
                 "NetworkSettings": "NetworkSettings",
@@ -16863,6 +16863,8 @@
                 "PartyChanged": "PartyChanged",
                 "PartyDestinationCookieResponse": "PartyDestinationCookieResponse",
                 "PhotoTransfer": "PhotoTransfer",
+                "PlaySound": "PlaySound",
+                "PlayStatus": "PlayStatus",
                 "PlayerAction": "PlayerAction",
                 "PlayerArmorDamage": "PlayerArmorDamage",
                 "PlayerAuthInput": "PlayerAuthInput",
@@ -16877,8 +16879,6 @@
                 "PlayerToggleCrafterSlotRequest": "PlayerToggleCrafterSlotRequest",
                 "PlayerUpdateEntityOverrides": "PlayerUpdateEntityOverrides",
                 "PlayerVideoCapture": "PlayerVideoCapture",
-                "PlaySound": "PlaySound",
-                "PlayStatus": "PlayStatus",
                 "PositionTrackingDBClientRequest": "PositionTrackingDBClientRequest",
                 "PositionTrackingDBServerBroadcast": "PositionTrackingDBServerBroadcast",
                 "PrimitiveShapes": "PrimitiveShapes",
@@ -16895,12 +16895,19 @@
                 "ResourcePackChunkRequest": "ResourcePackChunkRequest",
                 "ResourcePackClientResponse": "ResourcePackClientResponse",
                 "ResourcePackDataInfo": "ResourcePackDataInfo",
+                "ResourcePackStack": "ResourcePackStack",
                 "ResourcePacksInfo": "ResourcePacksInfo",
                 "ResourcePacksReadyForValidation": "ResourcePacksReadyForValidation",
-                "ResourcePackStack": "ResourcePackStack",
                 "Respawn": "Respawn",
                 "ScriptMessage": "ScriptMessage",
                 "SendPartyDestinationCookie": "SendPartyDestinationCookie",
+                "ServerPlayerPostMovePosition": "ServerPlayerPostMovePosition",
+                "ServerPresenceInfo": "ServerPresenceInfo",
+                "ServerSettingsRequest": "ServerSettingsRequest",
+                "ServerSettingsResponse": "ServerSettingsResponse",
+                "ServerStats": "ServerStats",
+                "ServerStoreInfo": "ServerStoreInfo",
+                "ServerToClientHandshake": "ServerToClientHandshake",
                 "ServerboundCursorItemDrag": "ServerboundCursorItemDrag",
                 "ServerboundDataDrivenScreenClosed": "ServerboundDataDrivenScreenClosed",
                 "ServerboundDataStore": "ServerboundDataStore",
@@ -16911,13 +16918,6 @@
                 "ServerboundRegisterAudioContent": "ServerboundRegisterAudioContent",
                 "ServerboundRequestOnlineMusicPlayback": "ServerboundRequestOnlineMusicPlayback",
                 "ServerboundStonecutterSetRecipe": "ServerboundStonecutterSetRecipe",
-                "ServerPlayerPostMovePosition": "ServerPlayerPostMovePosition",
-                "ServerPresenceInfo": "ServerPresenceInfo",
-                "ServerSettingsRequest": "ServerSettingsRequest",
-                "ServerSettingsResponse": "ServerSettingsResponse",
-                "ServerStats": "ServerStats",
-                "ServerStoreInfo": "ServerStoreInfo",
-                "ServerToClientHandshake": "ServerToClientHandshake",
                 "SetActorData": "SetActorData",
                 "SetActorLink": "SetActorLink",
                 "SetActorMotion": "SetActorMotion",
@@ -16933,12 +16933,12 @@
                 "SetPlayerFurnaceOptions": "SetPlayerFurnaceOptions",
                 "SetPlayerGameType": "SetPlayerGameType",
                 "SetPlayerInventoryOptions": "SetPlayerInventoryOptions",
-                "SetScoreboardIdentity": "SetScoreboardIdentity",
                 "SetScore": "SetScore",
+                "SetScoreboardIdentity": "SetScoreboardIdentity",
                 "SetSpawnPosition": "SetSpawnPosition",
                 "SetTime": "SetTime",
-                "SettingsCommand": "SettingsCommand",
                 "SetTitle": "SetTitle",
+                "SettingsCommand": "SettingsCommand",
                 "ShowCredits": "ShowCredits",
                 "ShowProfile": "ShowProfile",
                 "ShowStoreOffer": "ShowStoreOffer",

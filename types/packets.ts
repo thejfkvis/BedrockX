@@ -75,13 +75,13 @@ export type AttributeLayerSyncPacketDataRemoveEnvironmentAttributesData = {
   AttributeLayerDimension: number;
   Attributes: ProtocolString[];
 };
-export type AttributeLayerSyncPacketDataUpdateAttributeLayersData = {
-  AttributeLayers: EASAttributeLayerData[];
-};
 export type AttributeLayerSyncPacketDataUpdateAttributeLayerSettingsData = {
   AttributeLayerName: ProtocolString;
   AttributeLayerDimension: number;
   AttributesLayerSettings: EASAttributeLayerSettings;
+};
+export type AttributeLayerSyncPacketDataUpdateAttributeLayersData = {
+  AttributeLayers: EASAttributeLayerData[];
 };
 export type AttributeLayerSyncPacketDataUpdateEnvironmentAttributesData = {
   AttributeLayerName: ProtocolString;
@@ -453,38 +453,6 @@ export type CameraInstructionOptionsTargetInstruction = {
   TargetActorID: bigint;
 };
 export type CameraPresetsData = SharedTypesV12650CameraPreset[];
-export type CerealizerExperimentsAnonExperimentToggle = {
-  Name: ProtocolString;
-  Enabled: boolean;
-};
-export type CerealizerNetworkItemInstanceDescriptorSerializedData = {
-  Id: number;
-  StackSize: number;
-  AuxValue: number;
-  BlockRuntimeId: number;
-  UserDataBuffer: UserData;
-};
-export type CerealizerNetworkItemStackDescriptorSerializedData = {
-  Id: number;
-  StackSize: number;
-  AuxValue: number;
-  NetIdVariant: number | undefined;
-  BlockRuntimeId: number;
-  UserDataBuffer: UserData;
-};
-export type CerealizerRecipeIngredientSerializedData = {
-  Descriptor: {
-  key: ProtocolString;
-  value: ProtocolString;
-}[];
-  AuxValue: number;
-  StackSize: number;
-};
-export type RecipeUnlockingRequirementUnlockingContextEnum = "None" | "AlwaysUnlocked" | "PlayerInWater" | "PlayerHasManyItems";
-export type CerealizerRecipeUnlockingRequirementSerializedData = {
-  UnlockingContext: RecipeUnlockingRequirementUnlockingContextEnum;
-  UnlockingIngredients: CerealizerRecipeIngredientSerializedData[] | undefined;
-};
 export type ScorePacketEntryActionStringEnum = "Remove" | "ChangePlayer" | "ChangeEntity" | "ChangeFakePlayer";
 export type ChangeEntityScore = {
   Action: ScorePacketEntryActionStringEnum;
@@ -1302,6 +1270,10 @@ export type ECSProfilingDiagnosticsSystemDiagnosticTimingInfo = {
   TimeInNS: bigint;
   PercentOfTotal: number;
 };
+export type EduSharedUriResource = {
+  ButtonName: ProtocolString;
+  LinkUri: ProtocolString;
+};
 export type EducationLevelSettings = {
   CodeBuilderDefaultURI: ProtocolString;
   CodeBuilderTitle: ProtocolString;
@@ -1315,10 +1287,6 @@ export type EducationLevelSettings = {
   ExternalLinkSettings: ExternalLinkSettings | undefined;
 };
 export type EducationLocalLevelSettings = ProtocolString | undefined;
-export type EduSharedUriResource = {
-  ButtonName: ProtocolString;
-  LinkUri: ProtocolString;
-};
 export type EllipsoidDataPayload = {
   Radii: Vec3;
   SegmentsPerAxis: number;
@@ -1985,11 +1953,6 @@ export type MusicPlaybackFailureEntry = {
   Description: ProtocolString;
 };
 export type NormalTransactionData = InventoryMismatchData;
-export type PackedItemUseLegacyInventoryTransaction = {
-  LegacyRequestID: number;
-  LegacySetItemSlots: LegacySetSlot[] | undefined;
-  ItemUseTransaction: ItemUseInventoryTransaction;
-};
 export type PackIdVersion = {
   PackUUID: string;
   PackVersion: ProtocolString;
@@ -2009,6 +1972,11 @@ export type PackInstanceId = {
   PackID: ProtocolString;
   Version: ProtocolString;
   SubPackName: ProtocolString;
+};
+export type PackedItemUseLegacyInventoryTransaction = {
+  LegacyRequestID: number;
+  LegacySetItemSlots: LegacySetSlot[] | undefined;
+  ItemUseTransaction: ItemUseInventoryTransaction;
 };
 export type PassengerOfBlockArgumentsEmoteTypeEnum = "Standing" | "Riding" | "Laying";
 export type PassengerOfBlockArguments = {
@@ -2594,17 +2562,11 @@ export type SubChunkPos = {
   SubchunkPositionY: number;
   SubchunkPositionZ: number;
 };
-export type SyncedAttribute = {
-  AttributeName: ProtocolString;
-  MinValue: number;
-  CurrentValue: number;
-  MaxValue: number;
+export type SyncWorldClockStateData = {
+  ClockId: bigint;
+  Time: number;
+  IsPaused: boolean;
 };
-export type SyncedPlayerMovementSettings = {
-  RewindHistorySize: number;
-  ServerAuthoritativeBlockBreaking: boolean;
-};
-export type SynchedActorDataCopyableDataList = DataItemEntry[];
 export type SyncWorldClocksPacketPayloadAddTimeMarkerData = {
   ClockId: bigint;
   TimeMarkers: TimeMarkerData[];
@@ -2619,11 +2581,17 @@ export type SyncWorldClocksPacketPayloadRemoveTimeMarkerData = {
 export type SyncWorldClocksPacketPayloadSyncStateData = {
   ClockData: SyncWorldClockStateData[];
 };
-export type SyncWorldClockStateData = {
-  ClockId: bigint;
-  Time: number;
-  IsPaused: boolean;
+export type SyncedAttribute = {
+  AttributeName: ProtocolString;
+  MinValue: number;
+  CurrentValue: number;
+  MaxValue: number;
 };
+export type SyncedPlayerMovementSettings = {
+  RewindHistorySize: number;
+  ServerAuthoritativeBlockBreaking: boolean;
+};
+export type SynchedActorDataCopyableDataList = DataItemEntry[];
 export type TextDataPayload = {
   Text: ProtocolString;
   UseRotation: boolean;
@@ -2712,6 +2680,38 @@ export type WorldClockData = {
 export type WorldPosition = {
   Position: Vec3;
   DimensionType: number;
+};
+export type CerealizerExperimentsAnonExperimentToggle = {
+  Name: ProtocolString;
+  Enabled: boolean;
+};
+export type CerealizerNetworkItemInstanceDescriptorSerializedData = {
+  Id: number;
+  StackSize: number;
+  AuxValue: number;
+  BlockRuntimeId: number;
+  UserDataBuffer: UserData;
+};
+export type CerealizerNetworkItemStackDescriptorSerializedData = {
+  Id: number;
+  StackSize: number;
+  AuxValue: number;
+  NetIdVariant: number | undefined;
+  BlockRuntimeId: number;
+  UserDataBuffer: UserData;
+};
+export type CerealizerRecipeIngredientSerializedData = {
+  Descriptor: {
+  key: ProtocolString;
+  value: ProtocolString;
+}[];
+  AuxValue: number;
+  StackSize: number;
+};
+export type RecipeUnlockingRequirementUnlockingContextEnum = "None" | "AlwaysUnlocked" | "PlayerInWater" | "PlayerHasManyItems";
+export type CerealizerRecipeUnlockingRequirementSerializedData = {
+  UnlockingContext: RecipeUnlockingRequirementUnlockingContextEnum;
+  UnlockingIngredients: CerealizerRecipeIngredientSerializedData[] | undefined;
 };
 export type ActorEventEnum = "NONE" | "JUMP" | "HURT" | "DEATH" | "START_ATTACKING" | "STOP_ATTACKING" | "TAMING_FAILED" | "TAMING_SUCCEEDED" | "SHAKE_WETNESS" | "EAT_GRASS" | "FISHHOOK_BUBBLE" | "FISHHOOK_FISHPOS" | "FISHHOOK_HOOKTIME" | "FISHHOOK_TEASE" | "SQUID_FLEEING" | "ZOMBIE_CONVERTING" | "PLAY_AMBIENT" | "SPAWN_ALIVE" | "START_OFFER_FLOWER" | "STOP_OFFER_FLOWER" | "LOVE_HEARTS" | "VILLAGER_ANGRY" | "VILLAGER_HAPPY" | "WITCH_HAT_MAGIC" | "FIREWORKS_EXPLODE" | "IN_LOVE_HEARTS" | "SILVERFISH_MERGE_ANIM" | "GUARDIAN_ATTACK_SOUND" | "DRINK_POTION" | "THROW_POTION" | "PRIME_TNTCART" | "PRIME_CREEPER" | "AIR_SUPPLY" | "DEPRECATED_ADD_PLAYER_LEVELS" | "GUARDIAN_MINING_FATIGUE" | "AGENT_SWING_ARM" | "DRAGON_START_DEATH_ANIM" | "GROUND_DUST" | "SHAKE" | "FEED" | "BABY_AGE" | "INSTANT_DEATH" | "NOTIFY_TRADE" | "LEASH_DESTROYED" | "CARAVAN_UPDATED" | "TALISMAN_ACTIVATE" | "DEPRECATED_UPDATE_STRUCTURE_FEATURE" | "PLAYER_SPAWNED_MOB" | "PUKE" | "UPDATE_STACK_SIZE" | "START_SWIMMING" | "BALLOON_POP" | "TREASURE_HUNT" | "SUMMON_AGENT" | "FINISHED_CHARGING_ITEM" | "ACTOR_GROW_UP" | "VIBRATION_DETECTED" | "DRINK_MILK" | "SHAKE_WETNESS_STOP" | "KINETIC_DAMAGE_DEALT" | "HURT_WITHOUT_RECEIVING_DAMAGE";
 export type ActorEvent = {
@@ -2952,6 +2952,30 @@ export type Chat = {
 export type ChunkRadiusUpdated = {
   ChunkRadius: number;
 };
+export type ClientCacheBlobStatus = {
+  MissingIds: bigint[];
+  FoundIds: bigint[];
+};
+export type ClientCacheMissResponse = {
+  MissingBlobs: MissingBlobData[];
+};
+export type ClientCacheStatus = {
+  IsCacheSupported: boolean;
+};
+export type ClientCameraAimAssistPacketActionEnum = "SetFromCameraPreset" | "Clear";
+export type ClientCameraAimAssist = {
+  CameraPresetId: ProtocolString;
+  Action: ClientCameraAimAssistPacketActionEnum;
+  AllowAimAssist: boolean;
+};
+export type ClientMovementPredictionSync = {
+  ActorDataFlag: number[];
+  ActorBoundingBox: number[];
+  MovementAttributes: number[];
+  ActorUniqueID: bigint;
+  ActorFlyingState: boolean;
+};
+export type ClientToServerHandshake = {};
 export type ClientboundAttributeLayerSync = {
   Data: "UpdateAttributeLayersData";
   AttributeLayers: EASAttributeLayerData[];
@@ -3129,30 +3153,6 @@ export type ClientboundUpdateSoundData = {
   Event: "Resume";
   Type: SoundDataEventTypeEnum;
 };
-export type ClientCacheBlobStatus = {
-  MissingIds: bigint[];
-  FoundIds: bigint[];
-};
-export type ClientCacheMissResponse = {
-  MissingBlobs: MissingBlobData[];
-};
-export type ClientCacheStatus = {
-  IsCacheSupported: boolean;
-};
-export type ClientCameraAimAssistPacketActionEnum = "SetFromCameraPreset" | "Clear";
-export type ClientCameraAimAssist = {
-  CameraPresetId: ProtocolString;
-  Action: ClientCameraAimAssistPacketActionEnum;
-  AllowAimAssist: boolean;
-};
-export type ClientMovementPredictionSync = {
-  ActorDataFlag: number[];
-  ActorBoundingBox: number[];
-  MovementAttributes: number[];
-  ActorUniqueID: bigint;
-  ActorFlyingState: boolean;
-};
-export type ClientToServerHandshake = {};
 export type CodeBuilder = {
   URL: ProtocolString;
   ShouldOpenCodeBuilder: boolean;
@@ -3290,11 +3290,11 @@ export type EditorNetwork = {
   RawVariantName: ProtocolString;
   RawVariantData: ProtocolString;
 };
-export type EducationSettings = {
-  EducationLevelSettings: EducationLevelSettings;
-};
 export type EduUriResource = {
   EduSharedURIResource: EduSharedUriResource;
+};
+export type EducationSettings = {
+  EducationLevelSettings: EducationLevelSettings;
 };
 export type EmoteList = {
   RuntimeId: bigint;
@@ -3703,13 +3703,6 @@ export type MoveActorAbsolute = {
 export type MoveActorDelta = {
   MoveData: MoveActorDeltaData;
 };
-export type MovementEffectTypeEnum = "GLIDE_BOOST" | "DOLPHIN_BOOST" | "GEYSER_BOOST";
-export type MovementEffect = {
-  TargetRuntimeID: bigint;
-  EffectID: MovementEffectTypeEnum;
-  EffectDuration: number;
-  Tick: bigint;
-};
 export type PlayerPositionModeComponentPositionModeEnum = "Normal" | "Respawn" | "Teleport" | "OnlyHeadRot";
 export type MovePlayer = {
   PlayerRuntimeID: bigint;
@@ -3720,6 +3713,13 @@ export type MovePlayer = {
   OnGround: boolean;
   RidingRuntimeID: bigint;
   TeleportData: MovePlayerTeleportData | undefined;
+  Tick: bigint;
+};
+export type MovementEffectTypeEnum = "GLIDE_BOOST" | "DOLPHIN_BOOST" | "GEYSER_BOOST";
+export type MovementEffect = {
+  TargetRuntimeID: bigint;
+  EffectID: MovementEffectTypeEnum;
+  EffectDuration: number;
   Tick: bigint;
 };
 export type MultiplayerSettingsPacketTypeEnum = "EnableMultiplayer" | "DisableMultiplayer" | "RefreshJoincode";
@@ -3793,6 +3793,22 @@ export type PhotoTransfer = {
   SourceType: PhotoTypeEnum;
   OwnerID: bigint;
   NewPhotoName: ProtocolString;
+};
+export type PlaySound = {
+  Name: ProtocolString;
+  Position: BlockPos;
+  Volume: number;
+  Pitch: number;
+  LoopCount: number;
+  BypassListenerRangeCheck: boolean;
+  ServerSoundHandle: bigint | undefined;
+  PlaybackPositionSeconds: number | undefined;
+  StartDelaySeconds: number | undefined;
+  AttachOptions: bigint | undefined;
+};
+export type PlayStatusEnum = "LoginSuccess" | "LoginFailed_ClientOld" | "LoginFailed_ServerOld" | "PlayerSpawn" | "LoginFailed_InvalidTenant" | "LoginFailed_EditionMismatchEduToVanilla" | "LoginFailed_EditionMismatchVanillaToEdu" | "LoginFailed_ServerFullSubClient" | "LoginFailed_EditorMismatchEditorToVanilla" | "LoginFailed_EditorMismatchVanillaToEditor";
+export type PlayStatus = {
+  Status: PlayStatusEnum;
 };
 export type PlayerAction = {
   PlayerRuntimeID: bigint;
@@ -3934,22 +3950,6 @@ export type PlayerVideoCapture = {
   StartVideoCapture: "StopVideoCapture";
   StopVideoCapture: "StopVideoCapture";
 };
-export type PlaySound = {
-  Name: ProtocolString;
-  Position: BlockPos;
-  Volume: number;
-  Pitch: number;
-  LoopCount: number;
-  BypassListenerRangeCheck: boolean;
-  ServerSoundHandle: bigint | undefined;
-  PlaybackPositionSeconds: number | undefined;
-  StartDelaySeconds: number | undefined;
-  AttachOptions: bigint | undefined;
-};
-export type PlayStatusEnum = "LoginSuccess" | "LoginFailed_ClientOld" | "LoginFailed_ServerOld" | "PlayerSpawn" | "LoginFailed_InvalidTenant" | "LoginFailed_EditionMismatchEduToVanilla" | "LoginFailed_EditionMismatchVanillaToEdu" | "LoginFailed_ServerFullSubClient" | "LoginFailed_EditorMismatchEditorToVanilla" | "LoginFailed_EditorMismatchVanillaToEditor";
-export type PlayStatus = {
-  Status: PlayStatusEnum;
-};
 export type PositionTrackingDBClientRequestPacketPayloadActionEnum = "Query";
 export type PositionTrackingDBClientRequest = {
   Action: PositionTrackingDBClientRequestPacketPayloadActionEnum;
@@ -4030,6 +4030,14 @@ export type ResourcePackDataInfo = {
   IsPremiumPack: boolean;
   PackType: number;
 };
+export type EditorEditorPackTypeEnum = "None" | "Core" | "Annotation";
+export type ResourcePackStack = {
+  TexturePackRequired: boolean;
+  TexturePackList: PackInstanceId[];
+  BaseGameVersion: ProtocolString;
+  Experiments: Experiments;
+  EditorPackTypes: EditorEditorPackTypeEnum;
+};
 export type ResourcePacksInfo = {
   ResourcePackRequired: boolean;
   HasAddonPacks: boolean;
@@ -4039,14 +4047,6 @@ export type ResourcePacksInfo = {
   ResourcePacks: PackInfoData[];
 };
 export type ResourcePacksReadyForValidation = {};
-export type EditorEditorPackTypeEnum = "None" | "Core" | "Annotation";
-export type ResourcePackStack = {
-  TexturePackRequired: boolean;
-  TexturePackList: PackInstanceId[];
-  BaseGameVersion: ProtocolString;
-  Experiments: Experiments;
-  EditorPackTypes: EditorEditorPackTypeEnum;
-};
 export type PlayerRespawnStateEnum = "SearchingForSpawn" | "ReadyToSpawn" | "ClientReadyToSpawn";
 export type Respawn = {
   Position: Vec3;
@@ -4062,6 +4062,24 @@ export type SendPartyDestinationCookie = {
   Cookie: ProtocolString;
   Intent: PartyDestinationCookieIntentStringEnum;
   DestinationName: ProtocolString;
+};
+export type ServerPlayerPostMovePosition = {
+  Pos: Vec3;
+};
+export type ServerPresenceInfo = {
+  PresenceConfiguration: (ProtocolString | undefined) | undefined;
+};
+export type ServerSettingsRequest = {};
+export type ServerSettingsResponse = ModalFormRequest;
+export type ServerStats = {
+  ServerTime: number;
+  NetworkTime: number;
+};
+export type ServerStoreInfo = {
+  ClientStoreEntryPointConfiguration: ServerConfigurationClientStoreEntryPointConfiguration | undefined;
+};
+export type ServerToClientHandshake = {
+  HandshakeWebToken: ProtocolString;
 };
 export type CursorItemDragStateEnum = "Start" | "Stop";
 export type ServerboundCursorItemDrag = {
@@ -4129,24 +4147,6 @@ export type ServerboundStonecutterSetRecipe = {
   ContainerId: number;
   RecipeIndex: number;
 };
-export type ServerPlayerPostMovePosition = {
-  Pos: Vec3;
-};
-export type ServerPresenceInfo = {
-  PresenceConfiguration: (ProtocolString | undefined) | undefined;
-};
-export type ServerSettingsRequest = {};
-export type ServerSettingsResponse = ModalFormRequest;
-export type ServerStats = {
-  ServerTime: number;
-  NetworkTime: number;
-};
-export type ServerStoreInfo = {
-  ClientStoreEntryPointConfiguration: ServerConfigurationClientStoreEntryPointConfiguration | undefined;
-};
-export type ServerToClientHandshake = {
-  HandshakeWebToken: ProtocolString;
-};
 export type SetActorData = {
   TargetRuntimeID: bigint;
   ActorData: DataItemEntry[];
@@ -4207,11 +4207,6 @@ export type SetPlayerGameType = {
 export type SetPlayerInventoryOptions = {
   InventoryOptions: InventoryOptions;
 };
-export type ScoreboardIdentityPacketTypeEnum = "Update" | "Remove";
-export type SetScoreboardIdentity = {
-  ScoreboardIdentityPacketType: ScoreboardIdentityPacketTypeEnum;
-  ScoreboardIdentityInfo: ScoreboardIdentityPacketInfo[];
-};
 export type SetScore = {
   ScoreInfo: ({
   ScoreInfoType: "RemoveScore";
@@ -4241,6 +4236,11 @@ export type SetScore = {
   FakePlayerName: ProtocolString;
 })[];
 };
+export type ScoreboardIdentityPacketTypeEnum = "Update" | "Remove";
+export type SetScoreboardIdentity = {
+  ScoreboardIdentityPacketType: ScoreboardIdentityPacketTypeEnum;
+  ScoreboardIdentityInfo: ScoreboardIdentityPacketInfo[];
+};
 export type SpawnPositionTypeEnum = "PlayerRespawn" | "WorldSpawn";
 export type SetSpawnPosition = {
   SpawnPositionType: SpawnPositionTypeEnum;
@@ -4250,10 +4250,6 @@ export type SetSpawnPosition = {
 };
 export type SetTime = {
   Time: number;
-};
-export type SettingsCommand = {
-  Command: ProtocolString;
-  SuppressOutput: boolean;
 };
 export type SetTitlePacketPayloadTitleTypeEnum = "Clear" | "Reset" | "Title" | "Subtitle" | "Actionbar" | "Times" | "TitleTextObject" | "SubtitleTextObject" | "ActionbarTextObject";
 export type SetTitle = {
@@ -4265,6 +4261,10 @@ export type SetTitle = {
   Xuid: ProtocolString;
   PlatformOnlineId: ProtocolString;
   FilteredTitleMessage: ProtocolString;
+};
+export type SettingsCommand = {
+  Command: ProtocolString;
+  SuppressOutput: boolean;
 };
 export type ShowCredits = {
   PlayerRuntimeID: bigint;

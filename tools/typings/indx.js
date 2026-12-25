@@ -5,6 +5,7 @@ const { normalize } = require("./convert/normalize")
 const { emitType } = require("./convert/emit-type")
 const { emitPackets, emitPacketNames } = require("./convert/emit-packets")
 const { createRegistry } = require("./struc/registry")
+const { execSync } = require("child_process")
 
 //config
 const paths = {
@@ -17,6 +18,13 @@ const banner = "/* \nThis was Auto generated from protocol.json and the Generato
 
 //core
 function main() {
+  const status = execSync("git status --porcelain src/protocol/protocol.json").toString();
+
+  if (!status) {
+    console.log(`Skipped Building Types (No Protocol Diff)`)
+    process.exit(0);
+  }
+
   const input = paths.input
   const output = paths.out;;
   const namesOut = paths.namesOut

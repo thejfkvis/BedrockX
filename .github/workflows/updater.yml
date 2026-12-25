@@ -1,0 +1,28 @@
+name: updater
+
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: update
+        run: |
+          latest=$(git ls-remote https://github.com/EndstoneMC/protocol-docs.git HEAD | cut -f1)
+          test -n "$latest"
+          [ "$latest" = "$(cat .lastcommit 2>/dev/null)" ] && exit 0
+          npm ci
+          npm run build
+          echo "$latest" > .lastcommit
+          [ "$ACT" ] && exit 0
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m update
+          git push

@@ -21,6 +21,7 @@ export type UserData = {
 };
   CanPlace: ShortString[];
   CanDestroy: ShortString[];
+  BlockingTick: bigint | undefined;
 };
 export type ActorDataBoundingBoxComponent = number[];
 export type ActorDataFlagComponent = number[];

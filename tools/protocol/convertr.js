@@ -112,6 +112,10 @@ const extraTypes = {
             type: "ShortString"
           }
         ]
+      },
+      {
+        name: "BlockingTick",
+        type: ["option", "li64"]
       }
     ]
   ]

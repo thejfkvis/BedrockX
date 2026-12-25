@@ -146,6 +146,3 @@ runtime
 
 # Actions Last Commit Cache
 .lastcommit
-
-# package-lock
-./package-lock.json

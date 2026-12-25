@@ -143,3 +143,6 @@ runtime
 
 # Updater Cache
 /updater
+
+# Actions Last Commit Cache
+.lastcommit

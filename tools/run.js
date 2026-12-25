@@ -5,6 +5,5 @@ const args = process.argv.slice(2)
     .filter(arg=> arg.startsWith("--"))
 
 for (const script of scripts) {
-  console.log(`${script} with`, args);
   execFileSync("node", [script, ...args],{ stdio: "inherit" })
 }

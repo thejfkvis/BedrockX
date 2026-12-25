@@ -23,7 +23,6 @@ class Server extends EventEmitter {
     this.batchHeader = null
     this.disableEncryption = true
 
-    this.features = { compressorInHeader: true }
     this.serializer = createSerializer()
     this.deserializer = createDeserializer()
     /** @type {Object<string, Player>} */

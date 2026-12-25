@@ -9,13 +9,6 @@ const version = require("../../../src/protocol/version.json");
 
 async function createRelay(destination) {
     const destinationData = await getDestination(destination);
-    const authflow = new Authflow(undefined, "./auth", {
-        flow: "sisu",
-        authTitle: Titles.MinecraftIOS,
-        deviceType: "iOS",
-    }, (data) => {
-        console.log(`${data.message}`);
-    });
 
     const relay = new Relay({
         host: "0.0.0.0",
@@ -29,7 +22,13 @@ async function createRelay(destination) {
         flow: "sisu",
         protocolVersion: destinationData.protocolVersion ?? version.protocolVersion,
         version: destinationData.version ?? version.gameVersion,
-        authflow,
+        authflow: new Authflow(undefined, "./auth", {
+            flow: "sisu",
+            authTitle: Titles.MinecraftIOS,
+            deviceType: "iOS",
+        }, (data) => {
+            console.log(`${data.message}`);
+        }),
         motd: {
             motd: "BedrockX",
             levelName: "BedrockX",
@@ -41,6 +40,7 @@ async function createRelay(destination) {
         transport: "NETHERNET",
         destination: destinationData,
         skinData: {
+            DeviceOS: 2,
             DeviceID: v4fast().replace(/-/g, '')
         }
     });
@@ -48,11 +48,11 @@ async function createRelay(destination) {
     relay.on("connect", (player) => {
         console.log("Player connected");
 
-        player.on("clientbound", ({ Name, Params, TargetId }) => {
+        player.on("clientbound", ({ Name, Params, TargetId }, des) => {
             // console.log(Name, Params, TargetId, "clientbound");
         });
 
-        player.on("serverbound", ({ Name, Params, SenderId }) => {
+        player.on("serverbound", ({ Name, Params, SenderId }, des) => {
             // console.log(Name, Params, SenderId, "serverbound");
         });
 

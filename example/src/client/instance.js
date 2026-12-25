@@ -6,7 +6,7 @@ const version = require("../../../src/protocol/version.json");
 async function createInstance(destination) {
     const destinationData = await getDestination(destination);
 
-    const options = {
+    const instance = createClient({
         host: destinationData.host,
         port: destinationData.port,
         scheme: destinationData.scheme,
@@ -28,10 +28,9 @@ async function createInstance(destination) {
         remoteIds: destinationData.remoteIds,
         nonce: destinationData.nonce,
         verifyServerIdentity: true,
-        skinData: {},
-    };
+        skinData: {}
+    });
 
-    const instance = createClient(options);
     console.log(`Connecting to ${destinationData.name ?? destinationData.host ?? destinationData.networkId}`);
 
     let released = false;

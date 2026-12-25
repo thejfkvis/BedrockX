@@ -36,7 +36,6 @@ class Client extends Connection {
     async init() {
         this.serializer = createSerializer()
         this.deserializer = createDeserializer()
-        this.features = { compressorInHeader: true }
 
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: "secp384r1" })
         this.clientX509 = this.ecdhKeyPair.publicKey.export(der).toString('base64')

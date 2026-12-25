@@ -184,7 +184,7 @@ class Relay extends Server {
     followTransfer(player, params) {
         if (this.options.followTransfers === false || !params.server_address) return false
 
-        const id = player.userData?.XUID || player.userData?.xid
+        const id = player.userData?.xid
         const own = this.ownAddress(player)
         if (!id || !own) return false
 
@@ -203,7 +203,7 @@ class Relay extends Server {
     async openUpstreamConnection(ds, clientAddr) {
         let destination = this.options.destination
 
-        const id = ds.userData?.XUID || ds.userData?.xid
+        const id = ds.userData?.xid
         const transfer = this.transfers.get(id)
         this.transfers.delete(id)
         if (transfer && transfer.expires > Date.now()) destination = await resolveServer(transfer.host, transfer.port)

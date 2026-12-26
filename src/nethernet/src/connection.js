@@ -101,11 +101,6 @@ class Connection {
     if (this.closed || !this.reliable || this.reliable.readyState !== 'open') return false
 
     const length = payload.length
-    if (length === 0) {
-      this.reliable.send(Buffer.from([0]))
-      return 0
-    }
-
     if (length <= MAX_MESSAGE_SIZE) {
       const frame = Buffer.allocUnsafe(length + 1)
       frame[0] = 0

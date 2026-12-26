@@ -1,17 +1,11 @@
 const prompt = require("prompt-sync")();
 
-const RealmAPI = require("./src/classes/Realm");
-const { WorldAPI } = require("./src/classes/World");
-const ServerAPI = require("./src/classes/Server");
+const RealmAPI = require("./src/common/Realm.js");
+const { WorldAPI } = require("./src/common/World.js");
+const ServerAPI = require("./src/common/Server.js");
 
-const createInstance = require("./src/client/RealmInstance.js");
-const createLANInstance = require("./src/client/LanInstance.js")
-const createWorldInstance = require("./src/client/WorldInstance.js")
-const createServerInstance = require("./src/client/ServerInstance.js")
-
-const { createRelay } = require("./src/relay/realmRelay.js");
-const { createWorldRelay } = require("./src/relay/worldRelay.js");
-const { createServerRelay } = require("./src/relay/serverRelay.js")
+const { createInstance } = require("./src/client/instance.js");
+const { createRelay } = require("./src/relay/relay.js");
 
 /*
     Modes for Realm or World Connection
@@ -51,7 +45,7 @@ const conMode = 0;
 
             console.log(`--> Starting for ${realm.name}`)
             // Change to createRelay if you want to use a relay, otherwise, keep createInstance
-            createInstance(realm, RAPI);
+            createInstance(realm);
             break;
         case 1:
             const WAPI = new WorldAPI()
@@ -73,7 +67,7 @@ const conMode = 0;
 
             console.log(`--> Starting for ${world.name ?? "World"}...`);
             // Change to createWorldRelay if you want to use a relay, otherwise, keep createWorldInstance
-            createWorldInstance(world, WAPI);
+            createInstance({ WAPI, world });
             break;
         case 2: {
             const SAPI = new ServerAPI();
@@ -89,14 +83,14 @@ const conMode = 0;
 
             console.log(`--> Starting for ${server.name}`)
             // Change to createServerRelay if you want to use a relay otherwise, keep createServerInstance
-            createServerInstance(server)
+            createInstance(server.destination)
             break;
         }
         case 3: {
             let host = "127.0.0.1" // IP of the Device on your Network
             const port = 7551; // Always 7551
 
-            createLANInstance(host, port)
+            createInstance(host, port)
             break;
         }
         default:

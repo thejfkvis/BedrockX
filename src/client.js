@@ -5,13 +5,13 @@ const { authenticate } = require('./client/auth')
 const { NethernetSignal } = require('./websocket/signal')
 const { NethernetJSONRPC } = require('./websocket/signal-jsonrpc')
 const { BDSSignaling } = require('./bds/signaling')
+const { v4 } = require('uuid')
 
 const JWT = require('jsonwebtoken')
 const crypto = require('crypto')
+const debug = require('debug')('bedrockx')
 
 const steve = require("./skins/steve.json");
-
-const { v4 } = require('uuid')
 
 const pem = { format: 'pem', type: 'sec1' }
 const der = { format: 'der', type: 'spki' }
@@ -21,6 +21,7 @@ class Client extends Connection {
 
     constructor(options) {
         super()
+        this._closed = false
         this.options = { ...options }
         this.compressionAlgorithm = 'none'
         this.compressionThreshold = 512
@@ -30,13 +31,24 @@ class Client extends Connection {
         if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NETHERNET transports are supported`)
         this.nethernet = {}
 
-        if (!options.delayedInit) this.init()
+        if (!options.delayedInit) {
+            this.init().catch((err) => {
+                if (this._closed) return
+                this.listenerCount('error') ? this.emit('error', err) : console.error(err)
+            })
+        }
+    }
+
+    onSignallingError = (err) => {
+        if (this._closed) return
+        this.listenerCount('error') ? this.emit('error', err) : debug(err)
     }
 
     async init() {
+        if (this._closed) return
+
         this.serializer = createSerializer()
         this.deserializer = createDeserializer()
-        this.features = { compressorInHeader: true }
 
         this.ecdhKeyPair = crypto.generateKeyPairSync('ec', { namedCurve: "secp384r1" })
         this.clientX509 = this.ecdhKeyPair.publicKey.export(der).toString('base64')
@@ -44,6 +56,9 @@ class Client extends Connection {
         this.bdsSignaling = null
 
         await authenticate(this, this.options)
+        if (this._closed) return
+
+        this.nethernet = {}
 
         switch (this.options.transport) {
             case "NETHERNET":
@@ -53,16 +68,22 @@ class Client extends Connection {
 
                     this.batchHeader = null
 
-                    this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+                    const signalling = this.options.transport === "NETHERNET_JSONRPC"
+                        ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds)
+                        : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+                    this.nethernet.signalling = signalling
 
-                    await this.nethernet.signalling.connect()
+                    signalling.on('signal', signal => this.connection?.nethernet.handleSignal(signal))
 
-                    this.connection.nethernet.credentials = this.nethernet.signalling.credentials
-                    this.connection.nethernet.signalHandler = this.nethernet.signalling.write.bind(this.nethernet.signalling)
+                    await signalling.connect()
+                    if (this._closed) return
 
-                    this.nethernet.signalling.on('signal', signal => this.connection.nethernet.handleSignal(signal))
+                    signalling.on('error', (error) => this.onSignallingError(error))
+                    this.connection.nethernet.credentials = signalling.credentials
+                    this.connection.nethernet.signalHandler = signalling.write.bind(signalling)
                 } catch (e) {
-                    console.error("Failed to initialize Nethernet connection:", e)
+                    if (this._closed) return
+                    throw e
                 }
                 break;
             case "NETHERNET_BDS":
@@ -72,6 +93,12 @@ class Client extends Connection {
                 })
 
                 this.serverInfo = await this.bdsSignaling.connect()
+
+                if (this._closed) {
+                    this.bdsSignaling?.destroy()
+                    return
+                }
+
                 if (this.serverInfo?.version) this.options.version = this.serverInfo.version
                 if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
 
@@ -79,7 +106,7 @@ class Client extends Connection {
 
                 this.batchHeader = null
                 this.nethernet.signalling = this.bdsSignaling
-                
+
                 this.connection.signalHandler = (signal) => {
                     this.bdsSignaling.write(signal).catch((error) => {
                         if (this.listenerCount('error')) this.emit('error', error)
@@ -87,37 +114,44 @@ class Client extends Connection {
                     })
                 }
 
-                this.bdsSignaling.on('signal', (signal) => this.connection.handleSignal(signal))
+                this.bdsSignaling.on('signal', (signal) => this.connection?.handleSignal(signal))
                 break;
             case "NETHERNET_LAN":
                 this.connection = new NethernetClient({ direct: true, address: this.options.host, port: this.options.port, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
 
-                try {
-                    this.legacyChain = await this.options.authflow.getMinecraftBedrockToken(this.clientX509)
-                } catch (e) {}
+                if (this._closed) return
 
                 this.batchHeader = null
                 break;
         }
 
-        this.batch.updateCompressionSettings(this)
+        if (this._closed) return
+
+        this.batch?.updateCompressionSettings(this)
 
         this.emit('connect_allowed')
     }
 
     connect() {
+        if (this._closed) throw new Error('Client is closed')
         if (!this.connection) throw new Error('Connect not currently allowed')
         this._connect()
     }
 
     onEncapsulated = (encapsulated) => {
-        this.handle(Buffer.from(encapsulated.buffer))
+        const buffer = encapsulated?.buffer
+        this.handle(Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer))
     }
 
     _connect = async () => {
+        if (this._closed || !this.connection) return
+
         this.connection.onConnected = () => {
+            if (this._closed) return
+
             this.status = ClientStatus.Connecting
-            this.write('request_network_settings', { client_protocol: this.options.protocolVersion })
+
+            this.write("RequestNetworkSettings", { ClientNetworkVersion: this.options.protocolVersion })
         }
 
         this.connection.onCloseConnection = (reason) => {
@@ -125,23 +159,26 @@ class Client extends Connection {
         }
 
         this.connection.onEncapsulated = this.onEncapsulated
-        Promise.resolve(this.connection.connect()).catch((err) => this.emit('error', err))
+        Promise.resolve(this.connection.connect()).catch((err) => {
+            if (this._closed) return
+            this.listenerCount('error') ? this.emit('error', err) : debug(err)
+        })
     }
 
     sendLogin() {
         this.status = ClientStatus.Authenticating
-  
+
         let payload = {
             ClientRandomId: Date.now(),
             GameVersion: this.options.version,
             CurrentInputMode: 2,
             DefaultInputMode: 2,
-            SelfSignedId: String(this.tokenData?.selfSignedId || ''),
+            SelfSignedId: "",
             GUIScale: -1,
             LanguageCode: 'en_US',
             DeviceId: v4().replace(/-/g, ''),
-            DeviceOS: 1,
-            DeviceModel: String(this.tokenData?.deviceModel || 'Windows'),
+            DeviceOS: 2,
+            DeviceModel: "iPhone14,3",
             UIProfile: 1,
             MaxViewDistance: 2,
             MemoryTier: 3,
@@ -150,7 +187,7 @@ class Client extends Connection {
             TrustedSkin: steve.PersonaSkin,
             OverrideSkin: false,
             FilterProfanity: false,
-            ThirdPartyName: this.tokenData?.xname || 'Player',
+            ThirdPartyName: this.tokenData?.xname || "",
             ProfileHash: '',
             PlatformOnlineId: '',
             PlatformOfflineId: '',
@@ -160,25 +197,28 @@ class Client extends Connection {
             IsEditorMode: false,
             ClientIsEditorCapable: true,
             ClientEditorConnectionIntent: 2,
-            CompatibleWithClientSideChunkGen: true,
+            CompatibleWithClientSideChunkGen: false,
             ...steve,
             ...this.options.skinData
         }
 
         if (this.options.nonce) payload.Nonce = this.options.nonce
 
-        const PlayFabId = this.tokenData.mid.toLowerCase() || "";
+        this.PlayFabId = this.tokenData.mid || "";
 
-        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${PlayFabId}-5`));
-        payload.SkinId = `persona-${PlayFabId || ""}-5`;
+        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${this.PlayFabId.toLowerCase()}-5`));
+        payload.SkinId = `persona-${this.PlayFabId.toLowerCase() || ""}-5`;
         payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
         payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
+        payload.PrimaryPlayFabId = this.PlayFabId;
 
-        this.write('login', {
-            protocol_version: this.options.protocolVersion,
-            tokens: {
-                identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
-                client: JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
+        this.ClientJWT = JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })
+
+        this.write("Login", {
+            ClientNetworkVersion: this.options.protocolVersion,
+            ConnectionRequest: {
+                Identity: JSON.stringify({ AuthenticationType: 0, Token: this.token }),
+                Client: this.ClientJWT
             }
         })
     }
@@ -190,59 +230,76 @@ class Client extends Connection {
     }
 
     close(reason) {
+        if (this._closed) return
+        this._closed = true
+
         if (this.status !== ClientStatus.Disconnected) this.emit('close', reason) // Emit close once
-        this.batch = null;
-        this.connection?.close()
+
+        const connection = this.connection
+        const nethernet = this.nethernet
+        this.connection = null
+        this.nethernet = null
+
+        this.batch?.flush()
+        this.batch = null
+
+        this.cipher?.destroy?.()
+        this.decipher?.destroy?.()
+        this.cipher = null
+        this.decipher = null
+
+        try {
+            connection?.close()
+        } catch {}
+
+        try {
+            Promise.resolve(nethernet?.signalling?.destroy?.()).catch(() => {})
+        } catch {}
+
         this.removeAllListeners()
         this.status = ClientStatus.Disconnected
-        this.nethernet?.signalling?.destroy()
-        this.nethernet = null
     }
 
     readPacket(packet) {
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+
         try {
-            var des = this.deserializer.parsePacketBuffer(packet) // eslint-disable-line
+            var data = this.parseBuffer(packet);
+            var des = this.deserializer.parsePacketBuffer(data.Buffer) // eslint-disable-line
         } catch (e) {
+            debug(e)
             this.emit('error', e)
             return
         }
 
-        // Abstract some boilerplate before sending to listeners
+        this.emit(des.data.name, { TargetId: data.TargetId, Params: des.data.params })
+
+        if (data.TargetId !== 0) return;
+
         switch (des.data.name) {
-            case 'network_settings':
-                const algorithm = des.data.params.compression_algorithm
+            case "NetworkSettings":
+                const algorithm = des.data.params.CompressionAlgorithm;
                 this.compressionAlgorithm = algorithm === 'snappy' || algorithm === 1 ? 'snappy' : (algorithm === 'none' || algorithm === 65535 ? 'none' : 'deflate')
                 this.compressionHeader = this.compressionAlgorithm === 'snappy' ? 1 : (this.compressionAlgorithm === 'none' ? 255 : 0)
-                this.compressionThreshold = des.data.params.compression_threshold
+                this.compressionThreshold = des.data.params.CompressionThreshold
                 this.compressionReady = true
                 this.batch.updateCompressionSettings(this)
 
                 this.sendLogin()
                 break
-            case 'server_to_client_handshake':
-                this.write('client_to_server_handshake', {})
+            case "ServerToClientHandshake":
+                this.write("ClientToServerHandshake", {})
                 this.status = ClientStatus.Initializing
                 break
-            case 'disconnect': // Client kicked
-                this.emit('kick', des.data.params)
+            case "Disconnect": // Client kicked
                 this.close()
                 break
-            case 'item_registry':
-                des.data.params.itemstates?.forEach(state => {
-                    if (state.name === 'minecraft:shield') {
-                        this.serializer.proto.setVariable('ShieldItemID', state.runtime_id)
-                        this.deserializer.proto.setVariable('ShieldItemID', state.runtime_id)
-                    }
-                })
-                break
-            case 'play_status':
+            case "PlayStatus":
                 if (this.status === ClientStatus.Authenticating) this.status = ClientStatus.Initializing
                 break
             default:
                 break
         }
-
-        this.emit(des.data.name, des.data.params)
     }
 }
 

@@ -17,10 +17,51 @@ class NethernetJSONRPC extends EventEmitter {
         this.ws = null
 
         this.pingInterval = null
+        this.reconnectTimer = null
         this.retryCount = 0
         this.destroyed = false
         this.lastLiveness = 0
         this.connectionId = null
+    }
+
+    emitError(err) {
+        if (this.listenerCount('error')) this.emit('error', err)
+    }
+
+    waitForCredentials(timeout = 15000) {
+        return new Promise((resolve, reject) => {
+            let timer = null
+            const cleanup = () => {
+                clearTimeout(timer)
+                this.off('credentials', onCredentials)
+                this.off('error', onError)
+                this.off('destroyed', onDestroyed)
+            }
+
+            const onCredentials = (credentials) => {
+                cleanup()
+                resolve(credentials)
+            }
+
+            const onError = (err) => {
+                cleanup()
+                reject(err instanceof Error ? err : new Error(String(err)))
+            }
+
+            const onDestroyed = () => {
+                cleanup()
+                reject(new Error('Signal destroyed'))
+            }
+
+            timer = setTimeout(() => {
+                cleanup()
+                reject(new Error('Timed out waiting for credentials'))
+            }, timeout)
+
+            this.once('credentials', onCredentials)
+            this.once('error', onError)
+            this.once('destroyed', onDestroyed)
+        })
     }
 
     async connect() {
@@ -28,10 +69,10 @@ class NethernetJSONRPC extends EventEmitter {
         this.destroyed = false
 
         await this.init()
-        await Promise.race([
-            once(this, "credentials"),
-            new Promise((_, reject) => setTimeout(() => reject(), 15000))
-        ])
+
+        if (this.destroyed) throw new Error('Signal destroyed')
+
+        await this.waitForCredentials(15000)
     }
 
     async destroy(resume = false) {
@@ -42,94 +83,117 @@ class NethernetJSONRPC extends EventEmitter {
             this.pingInterval = null
         }
 
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer)
+            this.reconnectTimer = null
+        }
+
         const ws = this.ws
         this.ws = null
 
         if (ws) {
             ws.removeAllListeners("open")
             ws.removeAllListeners("close")
-            ws.removeAllListeners("error")
             ws.removeAllListeners("message")
+            ws.removeAllListeners("error")
+
+            ws.on("error", () => { })
 
             if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
                 await new Promise((resolve) => {
-                    const done = () => resolve()
+                    let timer = null
+                    const done = () => {
+                        clearTimeout(timer)
+                        resolve()
+                    }
 
                     ws.once("close", done)
+                    ws.once("error", done)
+                    timer = setTimeout(done, 2000)
+                    timer.unref?.()
 
                     try {
                         ws.close(1000, "Normal Closure")
                     } catch {
-                        resolve()
+                        done()
                     }
                 })
             }
         }
 
+        if (!resume) this.emit('destroyed')
+
         if (resume) return this.reconnectWithBackoff()
     }
 
     async reconnectWithBackoff() {
+        if (this.destroyed) return
+
         if (this.retryCount >= MAX_RETRIES) {
-            this.emit("error", new Error("Signal reconnection failed after max retries"));
+            this.emitError(new Error("Signal reconnection failed after max retries"));
             return;
         }
 
-        await new Promise((r) => setTimeout(r, 15000));
+        await new Promise((resolve) => {
+            this.reconnectTimer = setTimeout(() => {
+                this.reconnectTimer = null
+                resolve()
+            }, 15000)
+        })
+
+        if (this.destroyed) return
 
         try {
-            await this.init();
-        } catch (e) { }
+            await this.init()
+        } catch (e) {
+            if (!this.destroyed) this.emitError(e instanceof Error ? e : new Error(String(e)))
+        }
     }
 
     async init() {
-        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version })
+        const xbl = await this.authflow.getMinecraftBedrockServicesToken({ version: this.version, verison: this.version })
+        if (this.destroyed) return
 
         const address = `https://signal.franchise.minecraft-services.net/ws/v1.0/messaging/connect`;
 
-        try {
-            const ws = new WebSocket(address, { headers: { Authorization: xbl.mcToken, "session-id": v4(), "request-id": v4() } })
-            this.ws = ws
-            this.lastLiveness = Date.now()
+        const ws = new WebSocket(address, { headers: { Authorization: xbl.mcToken, "session-id": v4(), "request-id": v4() } })
+        this.ws = ws
+        this.lastLiveness = Date.now()
 
-            ws.on("open", () => this.onOpen())
-            ws.on("close", (code, reason) => this.onClose(code, reason.toString()))
-            ws.on("error", (err) => this.onError(err))
-            ws.on("message", (data) => this.onMessage(data))
+        ws.on("open", () => this.onOpen())
+        ws.on("close", (code, reason) => this.onClose(code, reason.toString()))
+        ws.on("error", (err) => this.onError(err))
+        ws.on("message", (data) => this.onMessage(data))
 
-            if (!this.pingInterval) {
-                this.pingInterval = setInterval(() => {
-                    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
+        if (!this.pingInterval) {
+            this.pingInterval = setInterval(() => {
+                if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
 
-                    this.ws.send(JSON.stringify({ params: {}, jsonrpc: "2.0", method: "System_Ping_v1_0", id: v4() }))
+                this.ws.send(JSON.stringify({ params: {}, jsonrpc: "2.0", method: "System_Ping_v1_0", id: v4() }))
 
-                    if (Date.now() - this.lastLiveness > 60000) {
-                        try {
-                            this.ws.terminate?.()
-                        } catch { }
-                    }
-                }, 60000)
-            }
-        } catch (error) {
-            this.emit("error", error)
+                if (Date.now() - this.lastLiveness > 120000) {
+                    try {
+                        this.ws.terminate?.()
+                    } catch { }
+                }
+            }, 60000)
         }
     }
 
     onOpen() {
         this.retryCount = 0
         this.lastLiveness = Date.now()
-        this.ws.send(JSON.stringify({
-            params: {},
-            jsonrpc: "2.0",
-            method: "Signaling_TurnAuth_v1_0",
-            id: v4()
-        }))
+        if (this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                params: {},
+                jsonrpc: "2.0",
+                method: "Signaling_TurnAuth_v1_0",
+                id: v4()
+            }))
+        }
     }
 
-    onError(err) {
-        console.error(err);
-        this.client.emit("error", `Signaling WebSocket error`)
-    }
+    onError(err) { }
 
     async onClose(code, reason) {
         if (this.ws === null && this.pingInterval) {
@@ -149,7 +213,7 @@ class NethernetJSONRPC extends EventEmitter {
             await this.destroy(true)
         } else {
             await this.destroy(false)
-            this.emit("error", new Error(`Signal closed: ${code} ${reason}`))
+            this.emitError(new Error(`Signal closed: ${code} ${reason}`))
         }
     }
 
@@ -176,28 +240,33 @@ class NethernetJSONRPC extends EventEmitter {
                 username: server.Username,
                 credential: server.Password
             }))
+
             this.emit("credentials", this.credentials)
+
             return
         }
 
         switch (message.method) {
             case "System_Pong_v1_0":
-                this.ws.send(JSON.stringify({ id: message.id, result: null, jsonrpc: "2.0" }))
+                if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ id: message.id, result: null, jsonrpc: "2.0" }))
                 break
             case "Signaling_ReceiveMessage_v1_0":
-                this.ws.send(JSON.stringify({ id: message.id, result: null, jsonrpc: "2.0" }))
+                if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ id: message.id, result: null, jsonrpc: "2.0" }))
+
                 const params = Array.isArray(message.params) ? message.params : message.params ? [message.params] : []
 
                 for (const param of params) {
                     this.sendDeliveryNotification(param.From, param.Id)
 
                     let signalMessage = param.Message
+                    let netherNetId
                     try {
                         const parsed = JSON.parse(param.Message)
 
                         switch (parsed.method) {
                             case "Signaling_WebRtc_v1_0":
                                 if (parsed.params?.message) signalMessage = parsed.params.message
+                                netherNetId = parsed.params?.netherNetId
                                 break
                             case "Signaling_DeliveryNotification_V1_0":
                                 continue
@@ -206,11 +275,11 @@ class NethernetJSONRPC extends EventEmitter {
                         console.error(e)
                     }
 
-                    if (signalMessage.includes("could not be delivered")) continue
+                    if (String(signalMessage).includes("could not be delivered")) continue
 
                     let signal = SignalStructure.fromString(signalMessage)
                     signal.connectionId = BigInt(signal.connectionId)
-                    signal.networkId = this.networkId
+                    signal.networkId = netherNetId ?? this.networkId
                     signal.serverNetworkId = param.From ?? this.serverNetworkId
 
                     this.emit("signal", signal)
@@ -222,7 +291,7 @@ class NethernetJSONRPC extends EventEmitter {
     }
 
     write(signal) {
-        if (!this.ws) throw new Error('WebSocket not connected')
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) throw new Error('WebSocket not connected')
 
         if (signal.type === "CONNECTREQUEST") this.connectionId = signal.connectionId
         const targets = this.remoteIds ?? [String(signal.serverNetworkId ?? this.serverNetworkId)]

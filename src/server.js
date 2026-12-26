@@ -3,26 +3,27 @@ const { createDeserializer, createSerializer } = require('./transforms/serialize
 const { Player } = require('./serverPlayer')
 const { NethernetServerAdvertisement } = require('./server/advertisement')
 const { NethernetServer } = require('./nethernet')
+const version = require("./protocol/version.json")
+const debug = require('debug')('bedrockx')
 
 class Server extends EventEmitter {
   constructor(options) {
     super()
 
-    this.options = { version: '1.26.70', ...options }
+    this.options = { protocolVersion: version.protocolVersion, version: version.gameVersion, ...options }
 
     this.transportServer = NethernetServer
     this.advertisement = new NethernetServerAdvertisement({
-      motd: this.options.motd ?? 'BedrockX Relay',
-      levelName: this.options.levelName ?? 'BedrockX Relay',
+      motd: this.options.motd ?? 'BedrockX',
+      levelName: this.options.levelName ?? 'BedrockX',
       playersMax: this.options.maxPlayers ?? 3,
-      protocol: this.options.protocolVersion ?? 2259,
+      protocol: this.options.protocolVersion ?? version.protocolVersion,
       gameVersion: this.options.version
     })
     
     this.batchHeader = null
     this.disableEncryption = true
 
-    this.features = { compressorInHeader: true }
     this.serializer = createSerializer()
     this.deserializer = createDeserializer()
     /** @type {Object<string, Player>} */
@@ -73,13 +74,12 @@ class Server extends EventEmitter {
   onEncapsulated = (buffer, address) => {
     const client = this.clients[address]
     if (!client) return
-    process.nextTick(() => {
-      try {
-        client.handle(buffer)
-      } catch (e) {
-        client.emit('error', e)
-      }
-    })
+
+    try {
+      client.handle(buffer)
+    } catch (e) {
+      client.listenerCount('error') ? client.emit('error', e) : debug(e)
+    }
   }
 
   getAdvertisement() {
@@ -95,6 +95,7 @@ class Server extends EventEmitter {
     try {
       await this.transport.listen()
     } catch (e) {
+      this.transport = null
       throw e
     }
 
@@ -103,7 +104,8 @@ class Server extends EventEmitter {
     this.transport.onEncapsulated = this.onEncapsulated
     this.transport.onClose = (reason) => this.close(reason || 'Transport closed')
 
-    this.serverTimer = setInterval(() => this.transport.updateAdvertisement(), 1000)
+    clearInterval(this.serverTimer)
+    this.serverTimer = setInterval(() => this.transport?.updateAdvertisement(), 1000)
 
     return { host, port }
   }
@@ -113,10 +115,12 @@ class Server extends EventEmitter {
     for (const caddr in this.clients) this.clients[caddr].disconnect(disconnectReason)
 
     clearInterval(this.serverTimer)
+    this.serverTimer = null
     this.clients = {}
     this.clientCount = 0
 
     this.transport?.close()
+    this.transport = null
   }
 }
 

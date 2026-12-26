@@ -176,7 +176,7 @@ class Client extends Connection {
             SelfSignedId: "",
             GUIScale: -1,
             LanguageCode: 'en_US',
-            DeviceId: v4().replace(/-/g, ''),
+            DeviceId: v4().replace(/-/g, '').toUpperCase(),
             DeviceOS: 2,
             DeviceModel: "iPhone14,3",
             UIProfile: 1,
@@ -206,10 +206,13 @@ class Client extends Connection {
 
         this.PlayFabId = this.tokenData.mid || "";
 
-        const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${this.PlayFabId.toLowerCase()}-5`));
-        payload.SkinId = `persona-${this.PlayFabId.toLowerCase() || ""}-5`;
-        payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
-        payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
+        if (!this.options?.disablePFIDSkinUpdate) {
+            const updPFID = (data) => btoa(atob(data).replaceAll(`aed7e8a4d485a49a-5`, `${this.PlayFabId.toLowerCase()}-1`));
+            payload.SkinId = `persona-${this.PlayFabId.toLowerCase() || ""}-1`;
+            payload.SkinGeometryData = updPFID(payload.SkinGeometryData);
+            payload.SkinResourcePatch = updPFID(payload.SkinResourcePatch);
+        }
+
         payload.PrimaryPlayFabId = this.PlayFabId;
 
         this.ClientJWT = JWT.sign(payload, this.ecdhKeyPair.privateKey, { algorithm: 'ES384', header: { x5u: this.clientX509 } })

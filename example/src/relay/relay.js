@@ -41,7 +41,7 @@ async function createRelay(destination) {
         destination: destinationData,
         skinData: {
             DeviceOS: 2,
-            DeviceID: v4fast().replace(/-/g, '')
+            DeviceId: v4fast().replace(/-/g, '').toUpperCase()
         }
     });
 

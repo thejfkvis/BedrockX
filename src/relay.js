@@ -263,6 +263,7 @@ class Relay extends Server {
             profilesFolder: this.options.profilesFolder,
             autoInitPlayer: false,
             delayedInit: true,
+            disablePFIDSkinUpdate: true,
             skinData: {
                 ...ds.skinData,
                 ...this.options.skinData

@@ -197,7 +197,7 @@ class Client extends Connection {
             IsEditorMode: false,
             ClientIsEditorCapable: true,
             ClientEditorConnectionIntent: 2,
-            CompatibleWithClientSideChunkGen: false,
+            CompatibleWithClientSideChunkGen: true,
             ...steve,
             ...this.options.skinData
         }

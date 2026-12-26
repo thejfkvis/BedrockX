@@ -1,8 +1,10 @@
+const version = require("../protocol/version.json")
+
 class NethernetServerAdvertisement {
   version = 7
   motd = 'Bedrock Protocol Server'
-  protocol = 2259
-  gameVersion = '1.26.70'
+  protocol = version.protocolVersion
+  gameVersion = version.gameVersion
   levelName = 'bedrock-protocol'
   playerCount = 0
   playersMax = 8

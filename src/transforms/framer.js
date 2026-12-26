@@ -21,7 +21,7 @@ class Framer {
     this.compressionLevel = client.compressionLevel
     this.compressionThreshold = client.compressionThreshold
     this.compressionHeader = client.compressionHeader || 0
-    this.writeCompressor = Boolean(client.features?.compressorInHeader && client.compressionReady)
+    this.writeCompressor = Boolean(true && client.compressionReady)
   }
 
   // No compression in base class
@@ -37,7 +37,7 @@ class Framer {
     switch (algorithm) {
       case 0:
       case 'deflate':
-        return zlib.inflateRawSync(buffer, { chunkSize: 512000 })
+        return zlib.inflateRawSync(buffer, { chunkSize: 32768 })
       case 1:
       case 'snappy':
         return loadSnappy().uncompressSync(buffer)
@@ -68,27 +68,38 @@ class Framer {
   }
 
   encode() {
-    const buf = Buffer.concat(this.packets)
+    const buf = this.packets.length === 1 ? this.packets[0] : Buffer.concat(this.packets)
     const shouldCompress = buf.length > this.compressionThreshold
-    const header = this.batchHeader ? [this.batchHeader] : []
+    const body = shouldCompress ? this.compress(buf) : buf
 
-    if (this.writeCompressor) header.push(shouldCompress ? this.compressionHeader : 255)
+    const hasBatchHeader = Boolean(this.batchHeader)
+    const hasCompressor = this.writeCompressor
+    if (!hasBatchHeader && !hasCompressor) return body
 
-    return Buffer.concat([Buffer.from(header), shouldCompress ? this.compress(buf) : buf])
+    const header = Buffer.allocUnsafe((hasBatchHeader ? 1 : 0) + (hasCompressor ? 1 : 0))
+    let offset = 0
+    if (hasBatchHeader) header[offset++] = this.batchHeader
+    if (hasCompressor) header[offset++] = shouldCompress ? this.compressionHeader : 255
+
+    const result = Buffer.allocUnsafe(offset + body.length)
+    header.copy(result, 0)
+    body.copy(result, offset)
+
+    return result
   }
 
   addEncodedPacket(chunk) {
     const varIntSize = sizeOfVarInt(chunk.byteLength)
     const buffer = Buffer.allocUnsafe(varIntSize + chunk.byteLength)
 
-    writeVarInt(chunk.length, buffer, 0)
+    writeVarInt(chunk.byteLength, buffer, 0)
     chunk.copy(buffer, varIntSize)
 
     this.packets.push(buffer)
   }
 
   flush() {
-    this.packets = []
+    this.packets.length = 0
   }
 
   getBuffer() {
@@ -100,12 +111,19 @@ class Framer {
     let offset = 0;
 
     while (offset < buffer.byteLength) {
-      const { value, size } = readVarInt(buffer, offset);
+      let value, size;
+
+      try {
+        ({ value, size } = readVarInt(buffer, offset));
+      } catch {
+        break;
+      }
+
+      if (!size || size < 0) break;
       offset += size;
+      if (value < 0 || offset + value > buffer.byteLength) break;
 
-      const packet = buffer.subarray(offset, offset + value);
-      packets.push(packet);
-
+      packets.push(buffer.subarray(offset, offset + value));
       offset += value;
     }
 

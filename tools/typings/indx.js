@@ -1,11 +1,11 @@
 const fs = require("fs");
-const path = require("path")
 const { load } = require("./convert/load")
 const { toIR, checkRefs } = require("./convert/to-ir")
 const { normalize } = require("./convert/normalize")
 const { emitType } = require("./convert/emit-type")
 const { emitPackets, emitPacketNames } = require("./convert/emit-packets")
 const { createRegistry } = require("./struc/registry")
+const { execSync } = require("child_process")
 
 //config
 const paths = {
@@ -18,6 +18,14 @@ const banner = "/* \nThis was Auto generated from protocol.json and the Generato
 
 //core
 function main() {
+  const force = process.argv.includes("--force");
+  const status = execSync("git status --porcelain src/protocol/protocol.json").toString();
+
+  if (!status && !force) {
+    console.log(`Skipped Building Types (No Protocol Diff)`)
+    process.exit(0);
+  }
+
   const input = paths.input
   const output = paths.out;;
   const namesOut = paths.namesOut
@@ -28,12 +36,26 @@ function main() {
   normalize(protocol, registry)
 
   const typeDecls = [];
+  const shapes = new Map();
+  
   for (const name of registry.names()) {
+    if (name === "mcpe_packet") continue;
+
     const node = registry.getIR(name)
     if (!node) continue;
-    typeDecls.push("export type " + registry.identFor(name) + " = " + emitType(node, registry) + ";")
+
+    const ident = registry.identFor(name);
+    const rhs = emitType(node, registry);
+    const first = shapes.get(rhs);
+
+    if (first && rhs.length > first.length) {
+      typeDecls.push("export type " + ident + " = " + first + ";")
+    } else {
+      if (!first) shapes.set(rhs, ident)
+      typeDecls.push("export type " + ident + " = " + rhs + ";")
+    }
   }
-  
+
   const missing = checkRefs(protocol, registry)
   if (missing.size > 0) {
     console.warn("Warning: Unreolved named types: ", [...missing].join(", "))
@@ -43,10 +65,10 @@ function main() {
   const packetDecls = emitPackets(protocol.packets, registry)
   const header = [banner, "export type UUID = string", "export interface NBT { [k: string]: unknown }", "export interface MapInfo { [k: string]: unknown }"].join("\n")
 
-  const text = [ header, typeDecls.join("\n"), packetDecls, "export type ServerBoundPacketName = keyof ServerBoundPacketParams\nexport type ClientBoundPacketName = keyof ClientBoundPacketParams"].filter(Boolean).join("\n\n") + "\n";
+  const text = [header, typeDecls.join("\n"), packetDecls].filter(Boolean).join("\n\n") + "\n";
   try {
-    fs.mkdirSync(path.dirname(output), { recursive: true })
-    fs.writeFileSync(output, text,"utf8");
+    fs.mkdirSync(output.substring(0, output.lastIndexOf("/")), { recursive: true });
+    fs.writeFileSync(output, text, "utf8");
   } catch(er) {
     console.error(`Fs Write error`, er)
   }
@@ -55,7 +77,7 @@ function main() {
 
   const namesText = banner + "\n\n" + emitPacketNames(protocol.packets) + "\n"
   try {
-    fs.mkdirSync(path.dirname(namesOut), { recursive: true })
+    fs.mkdirSync(namesOut.split("/").slice(0, -1).join("/"), { recursive: true });
     fs.writeFileSync(namesOut, namesText, "utf8");
   } catch(er) {
     console.error(`Fs Write error`, er)

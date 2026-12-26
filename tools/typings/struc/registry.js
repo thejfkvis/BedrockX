@@ -6,9 +6,15 @@ function createRegistry(types) {
   const ir = new Map()
 
   // protocol name → ts identifier; rename table wins on collision
+  const idents = new Map()
   function identFor(name) {
-    if (rename[name]) return rename[name]
-    return typeIdent(name)
+    let id = idents.get(name)
+    if (id === undefined) {
+      id = rename[name] || typeIdent(name)
+      idents.set(name, id)
+    }
+    
+    return id
   }
 
   const get = name => byName.get(name)

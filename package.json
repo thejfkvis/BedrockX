@@ -1,11 +1,14 @@
 {
   "name": "bedrockx",
-  "version": "1.6.2",
+  "version": "2.0.0",
   "description": "",
   "main": "index.js",
   "types": "index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build-protocol": "node tools/run.js tools/protocol/indx",
+    "build-typings": "node tools/run.js tools/typings/indx",
+    "update-version": "node tools/run.js tools/protocol/update-version.js",
+    "build": "node tools/run.js tools/protocol/indx tools/typings/indx"
   },
   "keywords": [],
   "author": "thejfkvis",
@@ -13,6 +16,7 @@
   "dependencies": {
     "@jsprismarine/jsbinaryutils": "^5.5.3",
     "@roamhq/wrtc": "^0.9.1",
+    "ip": "^2.0.1",
     "jose": "^6.2.3",
     "json-bigint": "^1.0.0",
     "jsonwebtoken": "^9.0.2",

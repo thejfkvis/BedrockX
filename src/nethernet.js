@@ -3,36 +3,44 @@ const { Client, Server, SignalStructure } = require('./nethernet/index')
 class NethernetClient {
   constructor(options = {}) {
     this.connected = false
+    this.closed = false
     this.onConnected = () => {}
     this.onCloseConnection = () => {}
     this.onEncapsulated = () => {}
+    
     const address = options.direct ? options.address : "255.255.255.255"
 
     this.nethernet = new Client(options.networkId, address, options.token, options.ecdhKeyPair, { direct: options.direct, port: options.port, gatherAll: options.gatherAll })
 
     this.nethernet.on('connected', (client) => {
-      if (this.connected) return
+      if (this.connected || this.closed) return
 
       this.onConnected(client)
       this.connected = true
     });
 
     this.nethernet.on('disconnect', (_id, reason) => {
+      if (this.closed) return
+
       this.onCloseConnection(reason)
       this.connected = false
     });
 
     this.nethernet.on('encapsulated', (buffer) => {
+      if (this.closed) return
+
       this.onEncapsulated({ buffer })
     });
   }
 
   async connect() {
+    if (this.closed) throw new Error('NetherNet client is closed')
+
     await this.nethernet.connect()
   }
 
   sendReliable(data) {
-    this.nethernet.send(data)
+    return this.nethernet.send(data)
   }
 
   set credentials(value) {
@@ -52,8 +60,13 @@ class NethernetClient {
   }
 
   close() {
+    if (this.closed) return
+    this.closed = true
     this.connected = false
-    this.nethernet.close()
+
+    try {
+      this.nethernet.close()
+    } catch {}
   }
 }
 
@@ -64,6 +77,7 @@ class NethernetServer {
     this.onEncapsulated = () => {}
     this.onClose = () => {}
     this.signalling = options.signalling
+    this.signalHandler = null
     this.nethernet = new Server(options.networkId, {
       port: options.port,
       extraPorts: options.extraPorts,
@@ -111,18 +125,35 @@ class NethernetServer {
     await this.nethernet.listen()
 
     if (this.signalling) {
-      await this.signalling.connect?.()
+      try {
+        await this.signalling.connect?.()
+      } catch (e) {
+        this.close()
+        throw e
+      }
+
       this.nethernet.credentials = this.signalling.credentials ?? []
-      this.signalling.on('signal', (signal) => {
+
+      this.signalHandler = (signal) => {
         this.nethernet.handleSignal(signal, (reply) => {
           this.signalling.write(new SignalStructure(reply.type, reply.connectionId, reply.data, this.nethernet.networkId, signal.serverNetworkId))
         })
-      })
+      }
+
+      this.signalling.on('signal', this.signalHandler)
     }
   }
-  
+
   close() {
-    this.signalling?.destroy?.()
+    if (this.signalHandler) {
+      this.signalling?.off?.('signal', this.signalHandler)
+      this.signalHandler = null
+    }
+
+    try {
+      Promise.resolve(this.signalling?.destroy?.()).catch(() => {})
+    } catch {}
+
     this.nethernet.close()
   }
 }

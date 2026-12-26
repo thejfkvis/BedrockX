@@ -71,6 +71,119 @@ SizeOf.encapsulated = ['parametrizable', (compiler, { lengthType, type }) => {
 `.trim())
 }]
 
+function withoutBlockingTick(compiler, type) {
+  const definition = compiler.types[type]
+  if (!Array.isArray(definition) || definition[0] !== 'container' || !Array.isArray(definition[1])) return null
+
+  const fields = definition[1]
+  const last = fields[fields.length - 1]
+  if (!last || last.name !== 'BlockingTick') return null
+  if (!Array.isArray(last.type) || last.type[0] !== 'option' || last.type[1] !== 'li64') return null
+
+  return ['container', fields.slice(0, -1)]
+}
+
+Read.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  const bodyType = withoutBlockingTick(compiler, type)
+
+  const result = bodyType ? compiler.wrapCode(`
+  const payloadSize = ${compiler.callType(lengthType, 'offset')}
+  if (payloadSize.value === 0) {
+    return { value: undefined, size: payloadSize.size }
+  }
+  const dataOffset = offset + payloadSize.size
+  const dataEnd = dataOffset + payloadSize.value
+  if (dataEnd > buffer.length) {
+    throw new PartialReadError('Encapsulated data exceeds buffer bounds')
+  }
+  const data = buffer.subarray(dataOffset, dataEnd)
+  let value
+  {
+    const buffer = data
+    const body = ${compiler.callType(bodyType, '0')}
+    if (body.size > payloadSize.value) {
+      throw new PartialReadError('Encapsulated data exceeds declared length')
+    }
+    const remaining = payloadSize.value - body.size
+    body.value.BlockingTick = undefined
+    if (remaining === 8) {
+      body.value.BlockingTick = ctx.li64(buffer, body.size).value
+    } else if (remaining !== 0) {
+      throw new PartialReadError('Invalid trailing user data length: ' + remaining)
+    }
+    value = body.value
+  }
+  return { value, size: payloadSize.size + payloadSize.value }
+`.trim()) : compiler.wrapCode(`
+  const payloadSize = ${compiler.callType(lengthType, 'offset')}
+  if (payloadSize.value === 0) {
+    return { value: undefined, size: payloadSize.size }
+  }
+  const dataOffset = offset + payloadSize.size
+  const dataEnd = dataOffset + payloadSize.value
+  if (dataEnd > buffer.length) {
+    throw new PartialReadError('Encapsulated data exceeds buffer bounds')
+  }
+  const inner = ctx.${type}(buffer.subarray(dataOffset, dataEnd), 0)
+  return { value: inner.value, size: payloadSize.size + payloadSize.value }
+`.trim())
+  return result;
+}]
+Write.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  const bodyType = withoutBlockingTick(compiler, type)
+  if (bodyType) {
+    return compiler.wrapCode(`
+  if (value === undefined) {
+    return (ctx.${lengthType})(0, buffer, offset)
+  }
+  const data = Buffer.allocUnsafe(buffer.length - offset)
+  let payloadSize
+  {
+    const buffer = data
+    payloadSize = ${compiler.callType('value', bodyType, '0')}
+    if (value.BlockingTick != null) {
+      payloadSize = ctx.li64(value.BlockingTick, buffer, payloadSize)
+    }
+  }
+  let size = (ctx.${lengthType})(payloadSize, buffer, offset)
+  size += data.copy(buffer, size, 0, payloadSize)
+  return size
+`.trim())
+  }
+  return compiler.wrapCode(`
+  if (value === undefined) {
+    return (ctx.${lengthType})(0, buffer, offset)
+  }
+  const buf = Buffer.allocUnsafe(buffer.length - offset)
+  const payloadSize = (ctx.${type})(value, buf, 0)
+  let size = (ctx.${lengthType})(payloadSize, buffer, offset)
+  size += buf.copy(buffer, size, 0, payloadSize)
+  return size
+`.trim())
+}]
+SizeOf.encapsulatedBounded = ['parametrizable', (compiler, { lengthType, type }) => {
+  const bodyType = withoutBlockingTick(compiler, type)
+  if (bodyType) {
+    return compiler.wrapCode(`
+  if (value === undefined) {
+    return (ctx.${lengthType})(0)
+  }
+  let payloadSize = ${compiler.callType('value', bodyType)}
+  if (value.BlockingTick != null) {
+    payloadSize += ${compiler.callType('value.BlockingTick', 'li64')}
+  }
+  return (ctx.${lengthType})(payloadSize) + payloadSize
+`.trim())
+  }
+  return compiler.wrapCode(`
+    if (value === undefined) {
+      return (ctx.${lengthType})(0)
+    }
+    const payloadSize = (ctx.${type})(value)
+    return (ctx.${lengthType})(payloadSize) + payloadSize
+`.trim())
+}]
+
 /**
  * Big-endian packed ARGB color (gophertunnel's io.BEARGB).
  * Wire layout is a big-endian int32 built as A | R<<8 | G<<16 | B<<24,
@@ -133,6 +246,45 @@ Write.byterot = ['context', (value, buffer, offset) => {
 }]
 SizeOf.byterot = ['context', (value, buffer, offset) => {
   return 1
+}]
+
+/**
+ * String enum mapper.
+ * Mappings use numeric enum values as keys and enum names as values.
+ * On the wire, the string is the lowercase enum name.
+ */
+function stringEnumByWire(mappings) {
+  const byWire = {}
+  for (const key of Object.keys(mappings)) {
+    const name = String(mappings[key])
+    byWire[name.toLowerCase()] = name
+  }
+  return byWire
+}
+
+Read.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const byWire = JSON.stringify(stringEnumByWire(mappings))
+  return compiler.wrapCode(`
+const { value, size } = ${compiler.callType(type)}
+const mapped = ${byWire}[value.toLowerCase()]
+return { value: mapped !== undefined ? mapped : value, size }
+`.trim())
+}]
+Write.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const keys = JSON.stringify(mappings)
+  return compiler.wrapCode(`
+const key = Object.prototype.hasOwnProperty.call(${keys}, String(value)) ? ${keys}[String(value)] : value
+const label = String(key).toLowerCase()
+return ${compiler.callType('label', type)}
+`.trim())
+}]
+SizeOf.stringEnum = ['parametrizable', (compiler, { type = 'string', mappings }) => {
+  const keys = JSON.stringify(mappings)
+  return compiler.wrapCode(`
+const key = Object.prototype.hasOwnProperty.call(${keys}, String(value)) ? ${keys}[String(value)] : value
+const label = String(key).toLowerCase()
+return ${compiler.callType('label', type)}
+`.trim())
 }]
 
 /**

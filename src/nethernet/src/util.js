@@ -107,4 +107,22 @@ const createAssertion = async (fingerprint, token, ecdhKeyPair) => {
   return Buffer.from(JSON.stringify(data)).toString('base64')
 }
 
-module.exports = { getRandomUint64, createPacketData, prepareSecurePacket, processSecurePacket, createAssertion, sealBuffer, wrapPacket, RESERVED }
+const toIceServers = (credentials) => {
+  if (!Array.isArray(credentials)) return []
+  const servers = []
+
+  for (const item of credentials) {
+    if (!item) continue
+    const urls = Array.isArray(item.urls) ? item.urls : (typeof item.urls === 'string' ? [item.urls] : [])
+    if (!urls.length) continue
+    const server = { urls }
+    if (item.username) server.username = item.username
+    const credential = item.credential ?? item.password
+    if (credential) server.credential = credential
+    servers.push(server)
+  }
+  
+  return servers
+}
+
+module.exports = { getRandomUint64, createPacketData, prepareSecurePacket, processSecurePacket, createAssertion, sealBuffer, wrapPacket, toIceServers, RESERVED }

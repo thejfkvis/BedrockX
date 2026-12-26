@@ -19,6 +19,24 @@ const hashForJwt = (alg) => {
 
 const readFingerprints = (sdp) => [...sdp.matchAll(/^a=fingerprint:([^\s]+)\s+([^\r\n]+)/gm)].map((m) => ({ algorithm: String(m[1]).toLowerCase(), digest: String(m[2]) }))
 
+const publicKeyFromClaim = (cpk) => {
+  if (typeof cpk === 'string') {
+    const text = cpk.trim()
+
+    if (text.startsWith('{')) {
+      try {
+        return crypto.createPublicKey({ key: JSON.parse(text), format: 'jwk' })
+      } catch {}
+    }
+
+    return crypto.createPublicKey({ key: Buffer.from(text, 'base64'), format: 'der', type: 'spki' })
+  }
+
+  if (cpk && typeof cpk === 'object') return crypto.createPublicKey({ key: cpk, format: 'jwk' })
+
+  throw new Error('Server identity JWT has no cpk')
+}
+
 function verifyServerIdentityAssertion(sdp) {
   const line = sdp.match(/^a=identity:([^\r\n]+)/m)?.[1]
   if (!line) throw new Error('SDP answer is missing the required a=identity line')
@@ -48,9 +66,7 @@ function verifyServerIdentityAssertion(sdp) {
     throw new Error('Invalid server identity JWT JSON')
   }
 
-  if (!payload.cpk || typeof payload.cpk !== 'object') throw new Error('Server identity JWT has no cpk')
-
-  const publicKey = crypto.createPublicKey({ key: payload.cpk, format: 'jwk' })
+  const publicKey = publicKeyFromClaim(payload.cpk)
   const jwtOk = crypto.verify(hashForJwt(header.alg), Buffer.from(`${tokenParts[0]}.${tokenParts[1]}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(tokenParts[2], 'base64url'))
 
   if (!jwtOk) throw new Error('Server identity JWT signature verification failed')

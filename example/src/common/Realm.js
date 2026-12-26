@@ -1,4 +1,5 @@
 const XboxAPI = require("./Xbox.js");
+const version = require("../../../src/protocol/version.json");
 
 class RealmAPI extends XboxAPI {
     constructor() {
@@ -8,9 +9,9 @@ class RealmAPI extends XboxAPI {
             "Accept": "*/*",
             "charset": "utf-8",
             "client-ref": "040cca85d792e94e6fe087503108295846d4933d",
-            "client-version": "1.26.70",
+            "client-version": version.gameVersion,
             "x-clientplatform": "iOS",
-            "x-networkprotocolversion": "2259",
+            "x-networkprotocolversion": String(version.protocolVersion),
             "content-type": "application/json",
             "user-agent": "MCPE/IOS",
             "Accept-Language": "en-US",

@@ -2,6 +2,14 @@ const { ProtoDefCompiler } = require('protodef').Compiler
 const { FullPacketParser, Serializer } = require('protodef')
 
 const protocol = require("../protocol/protocol.json")
+for (const [typeName, definition] of Object.entries(protocol.types)) {
+  if (definition?.[0] !== "container" ||  !Array.isArray(definition[1])) continue;
+
+  for (const field of definition[1]) {
+    if (field.name ===  typeName && field.type === typeName) field.type = "restBuffer";
+  }
+}
+
 const compiler = new ProtoDefCompiler()
 
 compiler.addTypesToCompile(protocol.types)

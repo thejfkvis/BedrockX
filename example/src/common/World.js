@@ -108,7 +108,10 @@ function parseWorld(handle, session) {
     const sessionRef = handle?.sessionRef ?? session?.sessionRef ?? null
     const transportLayer = num(properties.TransportLayer ?? properties.transportLayer)
 
-    const networkId = text(properties.NetherNetId ?? properties.netherNetId ?? properties.NetherNetID) ?? findNetworkId(properties) ?? findNetworkId(session) ?? findNetworkId(handle)
+    const connections = Array.isArray(properties.SupportedConnections) ? properties.SupportedConnections : []
+    const connection = connections.find((c) => c && (c.NetherNetId !== undefined || c.WebRTCNetworkId !== undefined || c.PmsgId)) ?? {}
+
+    const networkId = text(properties.NetherNetId ?? properties.netherNetId ?? properties.NetherNetID) ?? text(connection.NetherNetId ?? connection.WebRTCNetworkId) ?? findNetworkId(properties) ?? findNetworkId(session) ?? findNetworkId(handle)
 
     return {
         ownerXuid: text(properties.ownerId ?? handle?.ownerXuid ?? handle?.owners?.[0]),
@@ -122,6 +125,7 @@ function parseWorld(handle, session) {
         joinability: text(properties.Joinability ?? properties.joinability),
         transportLayer,
         networkId,
+        pmsgId: text(connection.PmsgId ?? properties.PmsgId),
         address: findAddress(properties),
         playFabId: findPlayFabId(properties) ?? findPlayFabId(session) ?? findPlayFabId(handle),
         playerGuids: findPlayerGuids(properties, session?.members, session?.properties, handle?.customProperties),
@@ -161,8 +165,8 @@ function openRta({ Authorization, timeoutMs = 10000 }) {
         const timer = setTimeout(() => {
             try {
                 ws.close()
-            } catch {}
-            
+            } catch { }
+
             reject(new Error('Timed out opening the Xbox real time activity connection'))
         }, timeoutMs)
 
@@ -189,12 +193,12 @@ function openRta({ Authorization, timeoutMs = 10000 }) {
                 const connectionId = extractConnectionId(msg)
 
                 if (msg[2] !== 0 || !connectionId) {
-                    try { 
-                        ws.close() 
-                    } catch {}
+                    try {
+                        ws.close()
+                    } catch { }
 
                     reject(new Error(`Real time activity subscribe failed with code ${msg[2]}`))
-                    
+
                     return
                 }
 
@@ -329,7 +333,7 @@ class WorldAPI extends XboxAPI {
             const names = new Map((await this.getProfiles(owners)).map((p) => [p.xuid, p.gamertag]))
 
             for (const world of worlds) world.owner = names.get(world.ownerXuid)
-        } catch {}
+        } catch { }
 
         return worlds
     }
@@ -366,7 +370,7 @@ class WorldAPI extends XboxAPI {
 
         try {
             rta = await openRta({ Authorization })
-            rta.ws.on('error', () => {})
+            rta.ws.on('error', () => { })
 
             await this.json(SESSION_HOST, path, {
                 method: 'PUT',
@@ -375,13 +379,13 @@ class WorldAPI extends XboxAPI {
                         me: {
                             constants: { system: { xuid: String(xuid), initialize: true } },
                             properties: {
-                                system: rta ? { 
-                                    active: true, 
-                                    connection: rta.connectionId, 
-                                    subscription: { 
-                                        id: crypto.randomUUID().toUpperCase(), 
-                                        changeTypes: ['everything'] 
-                                    } 
+                                system: rta ? {
+                                    active: true,
+                                    connection: rta.connectionId,
+                                    subscription: {
+                                        id: crypto.randomUUID().toUpperCase(),
+                                        changeTypes: ['everything']
+                                    }
                                 } : { active: false }
                             }
                         }
@@ -406,7 +410,7 @@ class WorldAPI extends XboxAPI {
                         method: 'PUT',
                         body: { members: { me: null } }
                     })
-                } catch {}
+                } catch { }
 
                 if (rta) rta?.ws.close()
             }
@@ -423,7 +427,7 @@ class WorldAPI extends XboxAPI {
                 const nonces = fresh?.properties?.custom?.nonces ?? {}
 
                 if (xuid && nonces[xuid]) return String(nonces[xuid])
-            } catch {}
+            } catch { }
 
             await new Promise((resolve) => setTimeout(resolve, 1000))
         }
@@ -439,17 +443,42 @@ function destinationFor(api, world) {
     const forced = process.env.WORLD_SIGNALING
     let session
 
-    return {
+    const destination = {
         transport: transports[0],
         transports: forced ? [forced] : transports,
         networkId: world.networkId,
         remoteIds,
 
+        apply(info) {
+            const guids = (info.playerGuids ?? []).map(String).filter((id) => GUIDS.test(id))
+
+            this.networkId = info.networkId
+            this.remoteIds = info.pmsgId ? [info.pmsgId] : (guids.length ? guids : remoteIds)
+
+            const next = info.pmsgId ? ['NETHERNET_JSONRPC'] : ['NETHERNET']
+            
+            this.transports = forced ? [forced] : next
+            this.transport = this.transports[0]
+        },
+
         async prepare() {
             if (!session) {
                 try {
                     session = await api.joinSession(world)
-                } catch (err) {}
+
+                    if (world.sessionRef) {
+                        const fresh = parseWorld({ sessionRef: world.sessionRef, ownerXuid: world.ownerXuid }, await api.getSession(world.sessionRef))
+                        if (fresh.networkId) world.networkId = fresh.networkId
+
+                        world.pmsgId = fresh.pmsgId
+                        world.playerGuids = fresh.playerGuids
+
+                        if (fresh.version) world.version = fresh.version
+                        if (fresh.protocol) world.protocol = fresh.protocol
+
+                        this.apply(world)
+                    }
+                } catch (err) { }
             }
 
             const nonce = session ? await api.awaitNonce(world) : undefined
@@ -463,6 +492,10 @@ function destinationFor(api, world) {
             session = undefined
         }
     }
+
+    destination.apply(world)
+
+    return destination
 }
 
 module.exports = { WorldAPI, parseWorld, destinationFor }

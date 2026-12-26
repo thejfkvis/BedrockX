@@ -49,6 +49,14 @@ const getCachedLocalAddresses = () => {
 
 const LOCAL_IPS = getCachedLocalAddresses()
 
+const setBounded = (map, key, value) => {
+  if (map.has(key)) map.delete(key)
+
+  map.set(key, value)
+
+  if (map.size > 4096) map.delete(map.keys().next().value)
+}
+
 class Server extends EventEmitter {
   constructor(networkId = getRandomUint64(), options = {}) {
     super()
@@ -62,7 +70,7 @@ class Server extends EventEmitter {
     this.serverInfo = {}
     this.identityKey = loadServerKey() ?? crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" })
     this.token = options.token
-    this.ecdhKeyPair = loadServerKey();
+    this.ecdhKeyPair = this.identityKey;
     this.maxConnections = options.maxConnections ?? Infinity
     this.credentials = []
     this.serializer = createSerializer()
@@ -79,7 +87,7 @@ class Server extends EventEmitter {
     this.extraSockets = []
   }
 
- listen() {
+  listen() {
     const onMessage = (buffer, rinfo) => {
       try {
         this.processPacket(buffer, rinfo)
@@ -102,7 +110,9 @@ class Server extends EventEmitter {
           try {
             socket.close()
           } catch { }
+
           if (required) return reject(e)
+
           resolve(null)
         }
 
@@ -120,21 +130,26 @@ class Server extends EventEmitter {
       })
 
     return (async () => {
-      this.socket = await bindPort(this.port, true)
+      try {
+        this.socket = await bindPort(this.port, true)
 
-      for (const port of this.extraPorts) {
-        if (port === this.port) continue
+        for (const port of this.extraPorts) {
+          if (port === this.port) continue
 
-        const socket = await bindPort(port, false)
-        if (socket) this.extraSockets.push(socket)
+          const socket = await bindPort(port, false)
+          if (socket) this.extraSockets.push(socket)
+        }
+
+        const uniquePorts = [
+          this.port,
+          ...this.extraPorts.filter((p) => p !== this.port),
+        ]
+
+        await Promise.all(uniquePorts.map((p) => this.listenHttp(p)))
+      } catch (e) {
+        this.close()
+        throw e
       }
-
-      const uniquePorts = [
-        this.port,
-        ...this.extraPorts.filter((p) => p !== this.port),
-      ]
-
-      await Promise.all(uniquePorts.map((p) => this.listenHttp(p)))
     })()
   }
 
@@ -143,6 +158,7 @@ class Server extends EventEmitter {
       const server = http.createServer(this.handleHttp)
       server.once('error', () => resolve())
       server.listen(port, () => {
+        server.on('error', (e) => this.emit('error', e))
         this.httpServers.push(server)
         this.httpPorts.push(port)
         resolve()
@@ -180,7 +196,13 @@ class Server extends EventEmitter {
 
       req.on('data', (chunk) => {
         size += chunk.length
-        if (size > 262144) return req.destroy()
+
+        if (size > 262144) {
+          chunks.length = 0
+          req.destroy()
+          return
+        }
+
         chunks.push(chunk)
       })
 
@@ -204,7 +226,15 @@ class Server extends EventEmitter {
   handleHttpOffer(clientId, offer) {
     const id = `http-${clientId}-${++this.httpCounter}`
 
-    return this.handleOffer(id, { data: offer, connectionId: id }, null, { gatherAll: true })
+    return this.handleOffer(id, { data: offer, connectionId: id }, null, { gatherAll: true }).catch((e) => {
+      const connection = this.connections.get(id)
+      if (connection) {
+        this.connections.delete(id)
+        try { connection.close() } catch { }
+      }
+
+      throw e
+    })
   }
 
   send(buffer, rinfo) {
@@ -232,8 +262,8 @@ class Server extends EventEmitter {
     if (parsedSenderId === this.networkId) return
 
     if (packet.wrapper) {
-      this.wrappers.set(parsedSenderId, packet.wrapper)
-      
+      setBounded(this.wrappers, parsedSenderId, packet.wrapper)
+
       if (!this.plainReplies) this.sendAck(parsedSenderId, packet.wrapper, rinfo)
     }
 
@@ -241,14 +271,15 @@ class Server extends EventEmitter {
       case 'discovery_request':
         if (!this.addresses.has(parsedSenderId)) this.emit('discovery', parsedSenderId, rinfo)
 
-        this.addresses.set(parsedSenderId, rinfo)
+        setBounded(this.addresses, parsedSenderId, rinfo)
+
         this.sendDiscoveryResponse(rinfo)
         break
       case 'discovery_message': {
         const data = packet.params.data
         if (!data || data === 'Ping') return
 
-        this.addresses.set(parsedSenderId, rinfo)
+        setBounded(this.addresses, parsedSenderId, rinfo)
 
         const signal = SignalStructure.fromString(data)
         signal.networkId = parsedSenderId
@@ -307,11 +338,16 @@ class Server extends EventEmitter {
     this.connections.set(id, connection)
 
     let opened = false
-    const teardownCon = (reason) =>  {
+    const teardownCon = (reason) => {
       if (this.connections.get(id) !== connection) return
       this.connections.delete(id)
 
-      try { 
+      connection.pendingCandidates = []
+      rtcConnection.ondatachannel = null
+      rtcConnection.onicecandidate = null
+      rtcConnection.onconnectionstatechange = null
+
+      try {
         connection.close()
         rtcConnection.close()
       } catch { }
@@ -323,7 +359,7 @@ class Server extends EventEmitter {
       switch (channel.label) {
         case "ReliableDataChannel":
           connection.setChannels(channel, null)
-          
+
           channel.onopen = () => {
             opened = true;
             connection.flushQueue()
@@ -427,7 +463,7 @@ class Server extends EventEmitter {
       wrapper.copy(prefix, 24, 8, 16)
     } else {
       const next = (this.messageIds.get(recipientId) ?? 0n) + 1n
-      this.messageIds.set(recipientId, next)
+      setBounded(this.messageIds, recipientId, next)
       prefix.writeBigUInt64LE(next, 24)
     }
 
@@ -439,17 +475,34 @@ class Server extends EventEmitter {
   }
 
   close() {
-    for (const connection of this.connections.values()) connection.close()
+    for (const connection of this.connections.values()) {
+      try { connection.close() } catch { }
+    }
+
     this.connections.clear()
-    this.socket?.close()
+    try { this.socket?.close() } catch { }
 
-    for (const server of this.httpServers) server.close()
+    for (const server of this.httpServers) {
+      try {
+        server.close()
+        server.closeAllConnections?.()
+      } catch { }
+    }
+
     this.httpServers = []
+    this.httpPorts = []
 
-    for (const socket of this.extraSockets ?? []) socket.close()
-    this.socket6?.close()
+    for (const socket of this.extraSockets ?? []) {
+      try { socket.close() } catch { }
+    }
+
+    try { this.socket6?.close() } catch { }
     this.socket = null
+    this.socket6 = null
 
+    this.addresses.clear()
+    this.wrappers.clear()
+    this.messageIds.clear()
     this.extraSockets = []
   }
 }

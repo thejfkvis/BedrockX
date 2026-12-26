@@ -4,7 +4,10 @@ function createClient(options) {
     const client = new Client({ port: 7551, ...options, delayedInit: true })
 
     client.once('connect_allowed', () => connect(client))
-    client.init()
+    client.init().catch((err) => {
+        if (client._closed) return
+        client.listenerCount('error') ? client.emit('error', err) : console.error(err)
+    })
 
     return client
 }

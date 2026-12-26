@@ -19,7 +19,7 @@ async function resolveServer(host, port) {
         try {
             await new BDSSignaling({ baseUrl: `${scheme}://${host}:${port}`, timeout: 8000 }).connect()
             return { transport: 'NETHERNET_BDS', host, port, scheme }
-        } catch (e) {}
+        } catch (e) { }
     }
     return { transport: 'NETHERNET_BDS', host, port, scheme: 'http' }
 }
@@ -40,6 +40,7 @@ class RelayPlayer extends Player {
         this.sentStartGame = false
         this.pendingUpstreamPackets = []
         this.PlayerUniqueId = -1
+        this.enableChunkCaching = server.enableChunkCaching ?? false
 
         this.serializer = this.server.serializer
         this.deserializer = this.server.deserializer
@@ -48,7 +49,7 @@ class RelayPlayer extends Player {
     forwardToUpstream(data, packet, modified) {
         switch (data.name) {
             case 'ClientCacheStatus':
-                this.upstream.write('ClientCacheStatus', { IsCacheSupported: Boolean(this.enableChunkCaching) ?? false })
+                this.upstream.write('ClientCacheStatus', { IsCacheSupported: Boolean(this.enableChunkCaching) })
                 return
             case 'SetLocalPlayerAsInitialized':
                 this.status = 3
@@ -59,9 +60,11 @@ class RelayPlayer extends Player {
     }
 
     flushChunks() {
-        while (this.chunkSendCache.length > 0) {
-            this.sendBuffer(this.chunkSendCache.shift())
-        }
+        const chunks = this.chunkSendCache
+        if (chunks.length === 0) return
+
+        this.chunkSendCache = []
+        for (let i = 0; i < chunks.length; i++) this.sendBuffer(chunks[i])
     }
 
     readUpstream(packet) {
@@ -97,10 +100,7 @@ class RelayPlayer extends Player {
                 this.flushChunks()
                 break
             case "LevelChunk":
-                if (!this.sentStartGame) {
-                    this.chunkSendCache.push(packet)
-                    return
-                }
+                if (!this.sentStartGame) this.chunkSendCache.push(packet)
                 break
             case "ItemRegistry":
                 break
@@ -112,11 +112,11 @@ class RelayPlayer extends Player {
             case "Transfer":
                 if (this.server.followTransfer(this, params)) des.modified = true
                 break;
-            }
+        }
     }
 
     readPacket(packet) {
-         if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
+        if (this.options.disableTargetListeners && this.readVarInt(packet).value >= 1024) return;
 
         if (!this.startRelaying) {
             super.readPacket(packet)
@@ -128,7 +128,7 @@ class RelayPlayer extends Player {
             data = this.parseBuffer(packet)
             des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (error) {
-            debug(e)
+            debug(error)
             if (this.upstream) this.upstream.sendBuffer(packet)
             return
         }
@@ -145,9 +145,10 @@ class RelayPlayer extends Player {
     }
 
     close(reason) {
-        if (this.status !== 0) {
-            this.upstream?.close(reason)
-            this.upstream = null
+        const upstream = this.upstream
+        this.upstream = null
+        if (upstream) {
+            try { upstream.close(reason) } catch { }
         }
 
         super.close(reason)
@@ -191,7 +192,13 @@ class Relay extends Server {
         const host = String(params.server_address)
         const port = params.port
         if (!(host === own.host && port === own.port)) {
-            this.transfers.set(id, { host, port, expires: Date.now() + 60000 })
+            const now = Date.now()
+
+            for (const [key, value] of this.transfers) {
+                if (value.expires <= now) this.transfers.delete(key)
+            }
+
+            this.transfers.set(id, { host, port, expires: now + 60000 })
         }
 
         player.transferring = true
@@ -228,21 +235,21 @@ class Relay extends Server {
         throw failure
     }
 
-    attemptUpstream(ds, clientAddr, transport, extra) {
-        const destination = this.options.destination
+    attemptUpstream(ds, clientAddr, transport, extra, destination = this.options.destination) {
+        const target = destination ?? this.options.destination
         const options = {
             authTitle: this.options.authTitle,
             flow: this.options.flow,
             deviceType: this.options.deviceType,
             username: ds.profile?.name || undefined,
             version: extra.version ?? this.options.version,
-            host: destination.host,
-            port: destination.port,
+            host: target.host,
+            port: target.port,
             transport,
-            scheme: destination.scheme,
+            scheme: target.scheme,
             verifyServerIdentity: this.options.verifyServerIdentity,
-            networkId: destination.networkId,
-            remoteIds: destination.remoteIds,
+            networkId: target.networkId,
+            remoteIds: target.remoteIds,
             nonce: extra.nonce,
             authflow: this.options.authflow,
             protocolVersion: extra.protocolVersion ?? this.options.protocolVersion,
@@ -291,9 +298,12 @@ class Relay extends Server {
                 }
 
                 settled = true
-                if (timer) clearTimeout(timer)
+                if (timer) {
+                    clearTimeout(timer)
+                    timer = null
+                }
 
-                client.write("ClientCacheStatus", { IsCacheSupported: false })
+                client.write("ClientCacheStatus", { IsCacheSupported: Boolean(ds.enableChunkCaching) })
 
                 ds.upstream = client
 
@@ -312,6 +322,7 @@ class Relay extends Server {
 
             client.on('error', (err) => {
                 if (fail(err)) return
+                try { client.close() } catch { }
                 if (!ds.transferring) ds.disconnect('Server error: ' + (err?.message ?? err))
                 release()
             })
@@ -356,13 +367,18 @@ class Relay extends Server {
         player.on('close', () => {
             this.clientCount = Math.max(0, this.clientCount - 1)
             delete this.clients[conn.address]
-            this.upstreams.delete(conn.address)
+            const upstream = this.upstreams.get(conn.address)
+            if (upstream) {
+                this.upstreams.delete(conn.address)
+                try { upstream.close() } catch { }
+            }
         })
     }
 
     close(...a) {
         for (const [, v] of this.upstreams) v.close(...a)
         this.upstreams.clear()
+        this.transfers.clear()
         Promise.resolve(this.options.destination?.release?.()).catch(() => { })
 
         super.close(...a)

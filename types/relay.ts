@@ -12,17 +12,21 @@ type PacketEventInfo = {
   canceled?: boolean;
   modified?: boolean;
 };
+
 type PacketEvent<N extends PacketName, Extra> = {
-  [K in N]: { Name: K, Params: PacketOf<K> } & Extra
+  [K in N]: { Name: K; Params: PacketOf<K> } & Extra
 }[N];
 
+export type ClientboundPacket<K extends PacketName = PacketName> = PacketEvent<K, { TargetId: number }>;
+export type ServerboundPacket<K extends PacketName = PacketName> = PacketEvent<K, { SenderId: number }>;
+
 export type PlayerEvents = {
-  clientbound: PacketEvent<PacketName, { TargetId: number }>
-  serverbound: PacketEvent<PacketName, { SenderId: number }>;
+  clientbound: ClientboundPacket;
+  serverbound: ServerboundPacket;
 };
 
 type WritePacket = {
-  write<N extends PacketName>(name: N, params: PacketOf<N>, targetId: Number, senderId: Number): void;
+  write<N extends PacketName>(name: N, params: PacketOf<N>, targetId?: number, senderId?: number): void;
 };
 
 export type RelayPlayer = EventEmitter<PlayerEvents> & WritePacket & {

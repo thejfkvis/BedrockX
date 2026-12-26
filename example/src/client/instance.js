@@ -45,8 +45,8 @@ async function createInstance(destination) {
         await releaseDestination();
     });
 
-    instance.on("PlayStatus", async (data) => {
-        switch (data.Status) {
+    instance.on("PlayStatus", async ({ Params }) => {
+        switch (Params.Status) {
             case "LoginSuccess":
                 console.log("Connected");
                 break;

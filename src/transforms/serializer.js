@@ -10,20 +10,6 @@ for (const [typeName, definition] of Object.entries(protocol.types)) {
   }
 }
 
-const loginFields = protocol.types.Login?.[1]
-const connectionRequest = loginFields?.find(field => field.name === "ConnectionRequest")
-if (connectionRequest) {
-  protocol.types.LoginConnectionRequest = ["container", [
-    { name: "Identity",  type: ["buffer", { countType: "lu32" }] },
-    { name: "Client", type: ["buffer", { countType: "lu32" }] },,
-  ]]
-  connectionRequest.type = [ "encapsulated", {
-      lengthType: "varint",
-      type: "LoginConnectionRequest",
-    }
-  ]
-}
-
 const compiler = new ProtoDefCompiler()
 
 compiler.addTypesToCompile(protocol.types)

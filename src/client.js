@@ -21,6 +21,7 @@ class Client extends Connection {
 
     constructor(options) {
         super()
+        this._closed = false
         this.options = { ...options }
         this.compressionAlgorithm = 'none'
         this.compressionThreshold = 512
@@ -30,10 +31,22 @@ class Client extends Connection {
         if (!this.options.transport.includes('NETHERNET')) throw new Error(`Unsupported transport "${this.options.transport}", only NETHERNET transports are supported`)
         this.nethernet = {}
 
-        if (!options.delayedInit) this.init()
+        if (!options.delayedInit) {
+            this.init().catch((err) => {
+                if (this._closed) return
+                this.listenerCount('error') ? this.emit('error', err) : console.error(err)
+            })
+        }
+    }
+
+    onSignallingError = (err) => {
+        if (this._closed) return
+        this.listenerCount('error') ? this.emit('error', err) : debug(err)
     }
 
     async init() {
+        if (this._closed) return
+
         this.serializer = createSerializer()
         this.deserializer = createDeserializer()
 
@@ -43,6 +56,9 @@ class Client extends Connection {
         this.bdsSignaling = null
 
         await authenticate(this, this.options)
+        if (this._closed) return
+
+        this.nethernet = {}
 
         switch (this.options.transport) {
             case "NETHERNET":
@@ -52,16 +68,21 @@ class Client extends Connection {
 
                     this.batchHeader = null
 
-                    this.nethernet.signalling = this.options.transport === "NETHERNET_JSONRPC" ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds) : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+                    const signalling = this.options.transport === "NETHERNET_JSONRPC"
+                        ? new NethernetJSONRPC(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId, this.options.remoteIds)
+                        : new NethernetSignal(this.connection.nethernet.networkId, this.options.authflow, this.options.version, this.options.networkId)
+                    this.nethernet.signalling = signalling
 
-                    await this.nethernet.signalling.connect()
+                    signalling.on('signal', signal => this.connection?.nethernet.handleSignal(signal))
 
-                    this.connection.nethernet.credentials = this.nethernet.signalling.credentials
-                    this.connection.nethernet.signalHandler = this.nethernet.signalling.write.bind(this.nethernet.signalling)
+                    await signalling.connect()
+                    if (this._closed) return
 
-                    this.nethernet.signalling.on('signal', signal => this.connection.nethernet.handleSignal(signal))
+                    signalling.on('error', (error) => this.onSignallingError(error))
+                    this.connection.nethernet.credentials = signalling.credentials
+                    this.connection.nethernet.signalHandler = signalling.write.bind(signalling)
                 } catch (e) {
-                    console.error("Failed to initialize Nethernet connection:", e)
+                    if (this._closed) return
                     throw e
                 }
                 break;
@@ -72,6 +93,12 @@ class Client extends Connection {
                 })
 
                 this.serverInfo = await this.bdsSignaling.connect()
+
+                if (this._closed) {
+                    this.bdsSignaling?.destroy()
+                    return
+                }
+
                 if (this.serverInfo?.version) this.options.version = this.serverInfo.version
                 if (Number.isInteger(this.serverInfo?.protocol)) this.options.protocolVersion = this.serverInfo.protocol
 
@@ -87,36 +114,43 @@ class Client extends Connection {
                     })
                 }
 
-                this.bdsSignaling.on('signal', (signal) => this.connection.handleSignal(signal))
+                this.bdsSignaling.on('signal', (signal) => this.connection?.handleSignal(signal))
                 break;
             case "NETHERNET_LAN":
                 this.connection = new NethernetClient({ direct: true, address: this.options.host, port: this.options.port, token: this.token, ecdhKeyPair: this.ecdhKeyPair })
 
-                try {
-                    this.legacyChain = await this.options.authflow.getMinecraftBedrockToken(this.clientX509)
-                } catch (e) {}
+                if (this._closed) return
 
                 this.batchHeader = null
                 break;
         }
 
-        this.batch.updateCompressionSettings(this)
+        if (this._closed) return
+
+        this.batch?.updateCompressionSettings(this)
 
         this.emit('connect_allowed')
     }
 
     connect() {
+        if (this._closed) throw new Error('Client is closed')
         if (!this.connection) throw new Error('Connect not currently allowed')
         this._connect()
     }
 
     onEncapsulated = (encapsulated) => {
-        this.handle(Buffer.from(encapsulated.buffer))
+        const buffer = encapsulated?.buffer
+        this.handle(Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer))
     }
 
     _connect = async () => {
+        if (this._closed || !this.connection) return
+
         this.connection.onConnected = () => {
+            if (this._closed) return
+
             this.status = ClientStatus.Connecting
+
             this.write("RequestNetworkSettings", { ClientNetworkVersion: this.options.protocolVersion })
         }
 
@@ -125,7 +159,10 @@ class Client extends Connection {
         }
 
         this.connection.onEncapsulated = this.onEncapsulated
-        Promise.resolve(this.connection.connect()).catch((err) => this.emit('error', err))
+        Promise.resolve(this.connection.connect()).catch((err) => {
+            if (this._closed) return
+            this.listenerCount('error') ? this.emit('error', err) : debug(err)
+        })
     }
 
     sendLogin() {
@@ -193,13 +230,34 @@ class Client extends Connection {
     }
 
     close(reason) {
+        if (this._closed) return
+        this._closed = true
+
         if (this.status !== ClientStatus.Disconnected) this.emit('close', reason) // Emit close once
-        this.batch = null;
-        this.connection?.close()
+
+        const connection = this.connection
+        const nethernet = this.nethernet
+        this.connection = null
+        this.nethernet = null
+
+        this.batch?.flush()
+        this.batch = null
+
+        this.cipher?.destroy?.()
+        this.decipher?.destroy?.()
+        this.cipher = null
+        this.decipher = null
+
+        try {
+            connection?.close()
+        } catch {}
+
+        try {
+            Promise.resolve(nethernet?.signalling?.destroy?.()).catch(() => {})
+        } catch {}
+
         this.removeAllListeners()
         this.status = ClientStatus.Disconnected
-        this.nethernet?.signalling?.destroy()
-        this.nethernet = null
     }
 
     readPacket(packet) {

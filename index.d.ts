@@ -4,7 +4,7 @@ import { Authflow, ServerDeviceCodeResponse } from 'prismarine-auth'
 import type { Client as ClientType, Events } from './types/client'
 import type { Relay as RelayType } from './types/relay'
 import type { PacketName } from './types/packet_names'
-import type { PacketOf } from './types/packets'
+import type { AnyPacket, PacketOf } from './types/packets'
 import versionConfig = require("./src/protocol/version.json")
 
 export type Version = typeof versionConfig.gameVersion
@@ -128,20 +128,68 @@ export interface PlayerProfile {
 export interface ParsedPacket {
     canceled?: boolean
     modified?: boolean
-    data: {
-        name: PacketName
-        params: Record<string, any>
-    }
+    data: AnyPacket
     [key: string]: unknown
 }
 
 /** Packet wrapper emitted by a relay player. */
-export interface RelayPacket {
-    TargetId?: number
-    SenderId?: number
-    Name: PacketName
-    Params: Record<string, any>
+export type ClientboundPacket<K extends PacketName = PacketName> = K extends PacketName
+    ? {
+        TargetId?: number
+        Name: K
+        Params: PacketOf<K>
+    }
+    : never
+
+export type ServerboundPacket<K extends PacketName = PacketName> = K extends PacketName
+    ? {
+        SenderId?: number
+        Name: K
+        Params: PacketOf<K>
+    }
+    : never
+
+export type RelayPacket<K extends PacketName = PacketName> = ClientboundPacket<K> | ServerboundPacket<K>
+
+/** Object passed to a packet listener on a Client. */
+export type ClientPacket<K extends PacketName = PacketName> = K extends PacketName
+    ? {
+        TargetId: number
+        Params: PacketOf<K>
+    }
+    : never
+
+/** Object passed to a packet listener on a Server player. */
+export type ServerPlayerPacket<K extends PacketName = PacketName> = K extends PacketName
+    ? {
+        SenderId: number
+        Params: PacketOf<K>
+    }
+    : never
+
+/** Events emitted by a connected Player. */
+export type PlayerPacketEvents = {
+    [K in PacketName]: [packet: ServerPlayerPacket<K>]
 }
+
+/** Events emitted by a Client for every received packet. */
+export type ClientPacketEvents = {
+    [K in PacketName]: [packet: ClientPacket<K>]
+}
+
+/** Events emitted by a RelayPlayer for every relayed packet. */
+export type RelayPlayerPacketEvents = {
+    clientbound: [packet: ClientboundPacket, des: ParsedPacket]
+    serverbound: [packet: ServerboundPacket, des: ParsedPacket]
+}
+
+/** Packet payload with the packet name and its Params. */
+export type TypedPacket<K extends PacketName = PacketName> = K extends PacketName
+    ? {
+        name: K
+        params: PacketOf<K>
+    }
+    : never
 
 /** Key pair generated for ECDH and login token signing. */
 export interface KeyPair {
@@ -344,11 +392,12 @@ export interface Client extends ClientType {
     sendBuffer(buffer: Buffer): void
     readPacket(packet: Buffer): void
 
-    on<E extends keyof Events>(event: E, listener: (data: Events[E]) => void): this
+    // Packet listeners. The data has TargetId and the packet Params.
+    on<E extends keyof ClientPacketEvents>(event: E, listener: (data: ClientPacket<E>) => void): this
     on<E extends keyof ClientEvents>(event: E, listener: (...args: ClientEvents[E]) => void): this
-    once<E extends keyof Events>(event: E, listener: (data: Events[E]) => void): this
+    once<E extends keyof ClientPacketEvents>(event: E, listener: (data: ClientPacket<E>) => void): this
     once<E extends keyof ClientEvents>(event: E, listener: (...args: ClientEvents[E]) => void): this
-    off<E extends keyof Events>(event: E, listener: (data: Events[E]) => void): this
+    off<E extends keyof ClientPacketEvents>(event: E, listener: (data: ClientPacket<E>) => void): this
     off<E extends keyof ClientEvents>(event: E, listener: (...args: ClientEvents[E]) => void): this
 }
 
@@ -358,13 +407,18 @@ export const Client: {
 
 /** Events emitted by a connected Player. */
 export interface PlayerEvents {
-    loggingIn: [body: ParsedPacket]
+    loggingIn: [body: { data: TypedPacket<'Login'> }]
     login: [data: { user: PlayerUserData }]
     join: []
     spawn: []
     status: [status: ClientStatus]
     close: [reason: string | undefined]
     error: [error: Error]
+}
+
+/** All events emitted by a connected Player. */
+export type PlayerEventMap = PlayerEvents & {
+    [K in Exclude<PacketName, keyof PlayerEvents>]: [packet: ServerPlayerPacket<K>]
 }
 
 /** A player connected to a Server or Relay. */
@@ -399,8 +453,12 @@ export interface Player extends Connection {
     close(reason?: string): void
     readPacket(packet: Buffer): void
 
+    // Packet listeners. The data has SenderId and the packet Params.
+    on<E extends Exclude<keyof PlayerEventMap, keyof PlayerEvents>>(event: E, listener: (...args: PlayerEventMap[E]) => void): this
     on<E extends keyof PlayerEvents>(event: E, listener: (...args: PlayerEvents[E]) => void): this
+    once<E extends Exclude<keyof PlayerEventMap, keyof PlayerEvents>>(event: E, listener: (...args: PlayerEventMap[E]) => void): this
     once<E extends keyof PlayerEvents>(event: E, listener: (...args: PlayerEvents[E]) => void): this
+    off<E extends Exclude<keyof PlayerEventMap, keyof PlayerEvents>>(event: E, listener: (...args: PlayerEventMap[E]) => void): this
     off<E extends keyof PlayerEvents>(event: E, listener: (...args: PlayerEvents[E]) => void): this
 }
 
@@ -482,6 +540,8 @@ export interface Server extends EventEmitter {
     onOpenConnection: (conn: NethernetConnection) => void
     onCloseConnection: (conn: NethernetConnection, reason?: string) => void
     onEncapsulated: (buffer: Buffer, address: string) => void
+    // Send a packet to a player by address.
+    write<K extends PacketName>(address: string, name: K, params: PacketOf<K>, targetId?: number, senderId?: number): void
 
     on<E extends keyof ServerEvents>(event: E, listener: (...args: ServerEvents[E]) => void): this
     once<E extends keyof ServerEvents>(event: E, listener: (...args: ServerEvents[E]) => void): this
@@ -494,10 +554,7 @@ export const Server: {
 }
 
 /** Events emitted by a RelayPlayer. */
-export interface RelayPlayerEvents extends PlayerEvents {
-    clientbound: [packet: RelayPacket, des: ParsedPacket]
-    serverbound: [packet: RelayPacket, des: ParsedPacket]
-}
+export type RelayPlayerEvents = PlayerEvents & RelayPlayerPacketEvents
 
 /** A player connected to a Relay. */
 export interface RelayPlayer extends Player {
@@ -518,8 +575,8 @@ export interface RelayPlayer extends Player {
     // Chunks waiting for StartGame.
     chunkSendCache: Buffer[]
     // Packets waiting for the upstream connection.
-    pendingUpstreamPackets: Array<{ data: { name: PacketName, params: Record<string, any> }, packet: Buffer, modified?: boolean }>
-    forwardToUpstream(data: { name: PacketName, params: Record<string, any> }, packet?: Buffer, modified?: boolean): void
+    pendingUpstreamPackets: Array<{ data: AnyPacket, packet: Buffer, modified?: boolean }>
+    forwardToUpstream(data: AnyPacket, packet?: Buffer, modified?: boolean): void
     flushChunks(): void
     readUpstream(packet: Buffer): void
     readPacket(packet: Buffer): void
@@ -528,6 +585,7 @@ export interface RelayPlayer extends Player {
     on<E extends keyof RelayPlayerEvents>(event: E, listener: (...args: RelayPlayerEvents[E]) => void): this
     once<E extends keyof RelayPlayerEvents>(event: E, listener: (...args: RelayPlayerEvents[E]) => void): this
     off<E extends keyof RelayPlayerEvents>(event: E, listener: (...args: RelayPlayerEvents[E]) => void): this
+    emit<E extends keyof RelayPlayerEvents>(event: E, ...args: RelayPlayerEvents[E]): boolean
 }
 
 export interface RelayPlayerConstructor {

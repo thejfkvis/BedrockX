@@ -48,11 +48,26 @@ class Connection extends EventEmitter {
     const { value, bytesRead } = this.readVarInt(buffer);
     const { PacketId, TargetId, SenderId } = this.parsePacketId(value);
 
+    if (PacketId === value) {
+      return {
+        PacketId,
+        TargetId,
+        SenderId,
+        Buffer: buffer
+      };
+    }
+
+    const header = this.encodeVarInt(PacketId);
+    const payload = buffer.subarray(bytesRead);
+    const result = Buffer.allocUnsafe(header.length + payload.length);
+    header.copy(result, 0);
+    payload.copy(result, header.length);
+
     return {
       PacketId,
       TargetId,
       SenderId,
-      Buffer: Buffer.concat([this.encodeVarInt(PacketId), buffer.subarray(bytesRead)])
+      Buffer: result
     }
   }
 
@@ -68,16 +83,18 @@ class Connection extends EventEmitter {
   }
 
   encodeVarInt(value) {
-    const parts = [];
+    value >>>= 0;
+    const size = value < 0x80 ? 1 : value < 0x4000 ? 2 : value < 0x200000 ? 3 : value < 0x10000000 ? 4 : 5;
+    const buffer = Buffer.allocUnsafe(size);
+    let offset = 0;
 
     while (value >= 0x80) {
-      parts.push((value & 0x7f) | 0x80);
+      buffer[offset++] = (value & 0x7f) | 0x80;
       value >>>= 7;
     }
 
-    parts.push(value);
-
-    return Buffer.from(parts);
+    buffer[offset] = value;
+    return buffer;
   }
 
   prepareBuffer(name, params, targetId = 0, senderId = 0) {
@@ -87,8 +104,11 @@ class Connection extends EventEmitter {
     const id = this.createPacketId(packetId, targetId, senderId)
     const header = this.encodeVarInt(id);
     const payload = buffer.subarray(bytesRead);
+    const result = Buffer.allocUnsafe(header.length + payload.length);
+    header.copy(result, 0);
+    payload.copy(result, header.length);
 
-    return Buffer.concat([header, payload])
+    return result
   }
 
   write(name, params, targetId = 0, senderId = 0) {
@@ -129,11 +149,15 @@ class Connection extends EventEmitter {
         this.connection?.sendReliable?.(buffer, immediate)
       } catch (e) {
         if (e?.message?.includes('Reliable channel is not open')) {
-          this.emit('close', 'Connection closed')
-          this.status = 0
+          if (typeof this.close === 'function') {
+            this.close('Connection closed')
+          } else {
+            this.emit('close', 'Connection closed')
+            this.status = 0
+          }
         }
       } finally {
-        this.batch.flush()
+        this.batch?.flush()
       }
   }
 

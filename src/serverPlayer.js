@@ -151,9 +151,23 @@ class Player extends Connection {
         if (this.status === ClientStatus.Disconnected) return
 
         this.status = ClientStatus.Disconnected
-        this.connection?.close()
+        const connection = this.connection
+        this.connection = null
+
+        try {
+            connection?.close()
+        } catch {}
+
         this.emit('close', reason)
         this.removeAllListeners()
+
+        this.batch?.flush()
+        this.batch = null
+        this.cipher?.destroy?.()
+        this.decipher?.destroy?.()
+        this.cipher = null
+        this.decipher = null
+        this.secretKeyBytes = null
     }
 
     onHandshake() {
@@ -169,7 +183,7 @@ class Player extends Connection {
         let data, des
         try {
             data = this.parseBuffer(packet)
-            des = this.server.deserializer.parsePacketBuffer(data.Buffer)
+            des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
             debug(e)
             this.disconnect('Server error')

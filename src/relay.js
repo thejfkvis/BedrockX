@@ -112,6 +112,9 @@ class RelayPlayer extends Player {
             case "Transfer":
                 if (this.server.followTransfer(this, params)) des.modified = true
                 break;
+            case "Disconnect":
+                this.emit('Disconnect', params ?? { Reason: 41, Messages: "None" })
+                break;
         }
     }
 
@@ -254,11 +257,13 @@ class Relay extends Server {
             authflow: this.options.authflow,
             protocolVersion: extra.protocolVersion ?? this.options.protocolVersion,
             onMsaCode: (code) => {
-                if (this.options.onMsaCode) {
-                    this.options.onMsaCode(code, ds)
-                } else {
-                    ds.disconnect("It's your first time joining. Please sign in and reconnect to join this server:\n\n" + code.message)
-                }
+                this.options.onMsaCode ?
+                    this.options.onMsaCode(code, ds) : ds.disconnect({
+                        Reason: 41,
+                        Messages: "DisconnectPacketMessages",
+                        Message: "It's your first time joining. Please sign in and reconnect to join this server:\n\n" + code.message,
+                        FilteredMessage: ''
+                    })
             },
             profilesFolder: this.options.profilesFolder,
             autoInitPlayer: false,
@@ -324,13 +329,35 @@ class Relay extends Server {
             client.on('error', (err) => {
                 if (fail(err)) return
                 try { client.close() } catch { }
-                if (!ds.transferring) ds.disconnect('Server error: ' + (err?.message ?? err))
+
+                if (!ds.transferring) {
+                    ds.disconnect({
+                        Reason: 41,
+                        Messages: "DisconnectPacketMessages",
+                        Message: 'Server error: ' + (err?.message ?? err),
+                        FilteredMessage: ''
+                    })
+                }
+
                 release()
+            })
+
+            client.on('Disconnect', (p) => {
+                ds.disconnect(p.Params);
             })
 
             client.on('close', (reason) => {
                 if (fail(new Error(reason ? String(reason) : 'closed before the login finished'))) return
-                if (!ds.transferring) ds.disconnect(reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection')
+
+                if (!ds.transferring) {
+                    ds.disconnect({
+                        Reason: 41,
+                        Messages: "DisconnectPacketMessages",
+                        Message: reason ? `Backend server closed connection (${reason})` : 'Backend server closed connection',
+                        FilteredMessage: ''
+                    })
+                }
+
                 release()
             })
 
@@ -361,7 +388,12 @@ class Relay extends Server {
 
         player.on('login', () => {
             this.openUpstreamConnection(player, conn.address).catch((error) => {
-                player.disconnect('Could not connect to the destination: ' + (error?.message ?? error))
+                player.disconnect({
+                    Reason: 41,
+                    Messages: "DisconnectPacketMessages",
+                    Message: 'Could not connect to the destination: ' + (error?.message ?? error),
+                    FilteredMessage: ''
+                })
             })
         })
 

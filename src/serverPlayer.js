@@ -122,19 +122,14 @@ class Player extends Connection {
         this.close('kick')
     }
 
-    disconnect(Message = 'Server closed') {
+    disconnect(Params) {
         if (this.status === ClientStatus.Disconnected || this._disconnecting) return
 
         this._disconnecting = true
 
         try {
-            this.write("Disconnect", {
-                Reason: 41,
-                Messages: "DisconnectPacketMessages",
-                Message,
-                FilteredMessage: ''
-            })
-        } catch {}
+            this.write("Disconnect", Params)
+        } catch { }
 
         this.disconnectTimer = setTimeout(() => {
             this.disconnectTimer = null
@@ -156,7 +151,7 @@ class Player extends Connection {
 
         try {
             connection?.close()
-        } catch {}
+        } catch { }
 
         this.emit('close', reason)
         this.removeAllListeners()
@@ -186,7 +181,13 @@ class Player extends Connection {
             des = this.deserializer.parsePacketBuffer(data.Buffer)
         } catch (e) {
             debug(e)
-            this.disconnect('Server error')
+
+            this.disconnect({
+                Reason: 41,
+                Messages: "DisconnectPacketMessages",
+                Message: 'Server error',
+                FilteredMessage: ''
+            })
             return
         }
 
@@ -205,12 +206,15 @@ class Player extends Connection {
                     break
                 case "SetLocalPlayerAsInitialized":
                     this.status = ClientStatus.Initialized
-                    this.emit('spawn')
                     break
             }
         } catch (e) {
-            this.reportError(e)
-            this.disconnect('Server error')
+            this.disconnect({
+                Reason: 41,
+                Messages: "DisconnectPacketMessages",
+                Message: 'Server error',
+                FilteredMessage: ''
+            })
             return
         }
 

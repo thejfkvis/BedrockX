@@ -300,7 +300,7 @@ class Client extends EventEmitter {
   sendDiscoveryMessage(signal) {
     if (this.closed || !this.socket) return
 
-    const recipientId = BigInt(signal.serverNetworkId ?? signal.networkId)
+    const recipientId = signal.serverNetworkId ?? signal.networkId
     const rinfo = this.addresses.get(recipientId)
     if (!rinfo) return
 

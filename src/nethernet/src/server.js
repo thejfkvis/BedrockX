@@ -41,9 +41,6 @@ const waitForGathering = (peer, candidates = [], register = null, timeout = 1500
 
     const check = () => {
       if (finished) return
-      // Once a reflexive or relay candidate exists, the answer has what NAT needs.
-      // Wait a little for the remaining candidates, then stop instead of waiting
-      // for a gathering-complete event this WebRTC build can fail to send.
       if (!candidates.some(c => /\btyp (srflx|relay)\b/.test(c))) return
       clearTimeout(settleTimer)
       settleTimer = setTimeout(done, 100)

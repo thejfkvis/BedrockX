@@ -16,23 +16,39 @@ const loadServerKey = require("../../server/serverKey")
 const PORT = 7551
 const ACK_ID = 4
 
-const waitForGathering = (peer, timeout = 10000) =>
+const waitForGathering = (peer, candidates = [], register = null, timeout = 1500) =>
   new Promise((resolve) => {
     if (peer.iceGatheringState === 'complete') return resolve()
 
-    const timer = setTimeout(() => {
-      peer.removeEventListener('icegatheringstatechange', onState)
-      resolve()
-    }, timeout)
+    let finished = false
+    let settleTimer = null
 
-    const onState = () => {
-      if (peer.iceGatheringState !== 'complete') return
+    const done = () => {
+      if (finished) return
+      finished = true
       clearTimeout(timer)
+      clearTimeout(settleTimer)
       peer.removeEventListener('icegatheringstatechange', onState)
+      register?.(null)
       resolve()
     }
 
+    const timer = setTimeout(done, timeout)
+
+    const onState = () => {
+      if (peer.iceGatheringState === 'complete') done()
+    }
+
+    const check = () => {
+      if (finished) return
+      if (!candidates.some(c => /\btyp (srflx|relay)\b/.test(c))) return
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(done, 100)
+    }
+
+    register?.(check)
     peer.addEventListener('icegatheringstatechange', onState)
+    check()
   })
 
 const getCachedLocalAddresses = () => {
@@ -243,7 +259,7 @@ class Server extends EventEmitter {
     if (isLocal || rinfo.family === 'IPv6') {
       this.socket6.send(buffer, rinfo.port, isLocal ? '::1' : rinfo.address)
     } else {
-      ; (rinfo.socket ?? this.socket).send(buffer, rinfo.port, rinfo.address)
+      ;(rinfo.socket ?? this.socket).send(buffer, rinfo.port, rinfo.address)
     }
   }
 
@@ -337,6 +353,9 @@ class Server extends EventEmitter {
 
     this.connections.set(id, connection)
 
+    const gatheredCandidates = []
+    let onCandidate = null
+
     let opened = false
     const teardownCon = (reason) => {
       if (this.connections.get(id) !== connection) return
@@ -375,10 +394,17 @@ class Server extends EventEmitter {
     }
 
     rtcConnection.onicecandidate = (event) => {
-      if (!event.candidate || !reply) return
+      if (!event.candidate) return
 
       const candidate = event.candidate.candidate
       if (candidate.includes('tcp') || candidate.includes('::1') || candidate.includes('127.0.0.1')) return
+
+      if (options.gatherAll) {
+        gatheredCandidates.push(candidate)
+        onCandidate?.()
+      }
+
+      if (!reply) return
 
       reply(new SignalStructure(SignalType.CandidateAdd, signal.connectionId, candidate, this.networkId, signal.serverNetworkId))
     }
@@ -399,7 +425,7 @@ class Server extends EventEmitter {
     const answer = await rtcConnection.createAnswer()
     if (options.gatherAll) {
       await rtcConnection.setLocalDescription(answer)
-      await waitForGathering(rtcConnection)
+      await waitForGathering(rtcConnection, gatheredCandidates, (fn) => { onCandidate = fn })
 
       return createServerIdentity(rtcConnection.localDescription?.sdp ?? answer.sdp, this.identityKey)
     }
